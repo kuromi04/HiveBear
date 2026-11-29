@@ -460,7 +460,7 @@ mod tests {
     fn test_default_mesh_endpoint_matches_the_live_coordinator() {
         let mesh = MeshConfig::default();
         assert_eq!(mesh.coordination_server, DEFAULT_COORDINATOR_URL);
-        assert_eq!(mesh.coordination_server, "http://34.63.209.220");
+        assert_eq!(mesh.coordination_server, "https://34-63-209-220.sslip.io");
         assert_eq!(
             mesh.normalized_coordination_server(),
             mesh.coordination_server,
@@ -486,7 +486,7 @@ mod tests {
 
         let loaded = Config::load_from(&path);
         assert_eq!(
-            loaded.mesh.coordination_server, "http://34.63.209.220",
+            loaded.mesh.coordination_server, "https://34-63-209-220.sslip.io",
             "load must heal missing scheme + trailing slash"
         );
 
