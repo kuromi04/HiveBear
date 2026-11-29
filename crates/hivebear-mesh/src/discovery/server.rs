@@ -574,14 +574,13 @@ mod tests {
 
     #[tokio::test]
     async fn base_url_is_normalized() {
-        // No scheme: would otherwise be a relative URL and every request would
-        // fail before leaving the process.
+        // No scheme: legacy coordinator IP upgrades automatically to HTTPS sslip.io domain.
         let client = CoordinationServerClient::new("34.63.209.220".into());
-        assert_eq!(client.base_url(), "http://34.63.209.220");
+        assert_eq!(client.base_url(), "https://34-63-209-220.sslip.io");
 
-        // Trailing slash: would make the client POST to `//register` (404).
+        // Trailing slash: stripped cleanly and upgraded to HTTPS sslip.io domain.
         let client = CoordinationServerClient::new("http://34.63.209.220/".into());
-        assert_eq!(client.base_url(), "http://34.63.209.220");
+        assert_eq!(client.base_url(), "https://34-63-209-220.sslip.io");
     }
 
     #[tokio::test]

@@ -120,7 +120,7 @@ fn default_stun_servers() -> Vec<String> {
 }
 
 fn default_relay_servers() -> Vec<String> {
-    vec!["relay.hivebear.com:3478".into()]
+    Vec::new()
 }
 
 fn default_compression() -> String {

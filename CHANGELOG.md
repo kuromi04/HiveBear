@@ -5,6 +5,22 @@ All notable changes to HiveBear are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.42] - 2026-11-28
+
+### Added
+- **Coordinador Oficial con HTTPS & Let's Encrypt (`https://34-63-209-220.sslip.io`)**:
+  - Desplegado proxy inverso TLS automático con **Caddy + Let's Encrypt** en la VM de producción (`scripts/enable-https-sslip.sh`), manteniendo retrocompatibilidad en el puerto `80` (`http://34.63.209.220`) y persistencia de `/var/lib/hivebear-coordinator/karma_ledger.json`.
+  - Migración automática transparente de configuraciones antiguas (`34.66.188.245` / `http://34.63.209.220`) a **`https://34-63-209-220.sslip.io`** en `hivebear-core`, `hivebear-cli` y `TermuxHiveBear`.
+- **Auto-detección LAN en la pestaña `Mesh` (`MeshStatus.tsx`)**:
+  - `DirectPeerConnectCard` ahora ejecuta `discoverMeshPeers()` automáticamente al abrir la vista y ofrece botón **🔍 Auto-detectar PC**, evitando depender de IPs fijas de ejemplo.
+
+### Fixed
+- **Sincronización Completa de `TermuxHiveBear` (`install.sh`, `menu.sh`, `crates/`)**:
+  - Reparado `install.sh` cuando se ejecuta mediante `curl ... | bash` para que clone/descargue siempre `menu.sh` en `~/.local/share/termuxhivebear`.
+  - Sincronizados todos los parches críticos de Rust (`Arc<DashMap>` en QUIC, ventana deslizante de contexto, `OnceLock<LlamaBackend>` y coordinador HTTPS).
+- **Eliminación de DNS Placeholder (`relay.hivebear.com`)**:
+  - Eliminado el dominio no existente `relay.hivebear.com:3478` de `default_relay_servers()` para evitar consultas DNS fallidas innecesarias.
+
 ## [0.2.41] - 2026-11-25
 
 ### Added
@@ -82,6 +98,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Universal AI backend for IDE extensions (OpenAI-compatible API server)
 - Comprehensive security hardening across all crates
 
+[0.2.42]: https://github.com/kuromi04/HiveBear/releases/tag/v0.2.42
 [0.2.41]: https://github.com/kuromi04/HiveBear/releases/tag/v0.2.41
 [0.2.40]: https://github.com/kuromi04/HiveBear/releases/tag/v0.2.40
 [0.2.39]: https://github.com/kuromi04/HiveBear/releases/tag/v0.2.39

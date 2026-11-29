@@ -14,7 +14,7 @@ TARBALL_URL="https://github.com/kuromi04/HiveBear/releases/latest/download/hiveb
 echo "==> [1/4] Preparing persistent Karma ledger directory at ${LEDGER_DIR}..."
 mkdir -p "${LEDGER_DIR}"
 
-echo "==> [2/4] Building/updating prebuilt hivebear-coordinator Docker image (v0.2.41)..."
+echo "==> [2/4] Building/updating prebuilt hivebear-coordinator Docker image (v0.2.42)..."
 TMP_BUILD_DIR="$(mktemp -d)"
 cat >"${TMP_BUILD_DIR}/Dockerfile" <<EOF
 FROM ubuntu:24.04

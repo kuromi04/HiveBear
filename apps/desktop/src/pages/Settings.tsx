@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfig, useStorageReport } from "../hooks/useConfig";
+import { useIsMobile } from "../hooks/useDevice";
 import { formatBytes } from "../types";
 import type { Config } from "../types";
 import { Card, Button, Toggle, Surface, Badge } from "../components/ui";
@@ -153,8 +154,9 @@ export default function Settings() {
                 onChange={(e) => setForm({ ...form, mesh_port: Number(e.target.value) })}
                 className="w-32 rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-paw-500 focus:ring-2 focus:ring-paw-500/20" />
             </Field>
-            <Field label="Coordination Server">
+            <Field label="Coordination Server" hint="HTTPS P2P signaling & Karma ledger">
               <input type="text" value={form.mesh_coordination_server ?? ""}
+                placeholder="https://34-63-209-220.sslip.io"
                 onChange={(e) => setForm({ ...form, mesh_coordination_server: e.target.value })}
                 className="w-full max-w-md rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 font-mono text-sm outline-none focus:border-paw-500 focus:ring-2 focus:ring-paw-500/20" />
             </Field>
@@ -282,6 +284,7 @@ const ABOUT_LINKS: ReadonlyArray<{ label: string; url: string }> = [
 ];
 
 function AboutSection() {
+  const isMobile = useIsMobile();
   const handleOpen = useCallback((url: string) => {
     openExternal(url).catch((e) => {
       // Fallback: last-resort navigation if shell plugin unavailable (dev browser).
@@ -295,7 +298,7 @@ function AboutSection() {
       <div className="flex items-center gap-3 text-sm">
         <img src="/assets/logo.png" alt="" aria-hidden className="h-8 w-8 rounded-[var(--radius-md)]" />
         <div>
-          <p className="font-medium text-text-primary">HiveBear Desktop</p>
+          <p className="font-medium text-text-primary">{isMobile ? "HiveBear Mobile APK" : "HiveBear Desktop"}</p>
           <p className="font-mono text-xs text-text-muted">v{__APP_VERSION__} • Patched by @kuromi04</p>
         </div>
       </div>

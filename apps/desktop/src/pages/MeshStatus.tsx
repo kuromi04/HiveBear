@@ -246,10 +246,35 @@ export default function MeshStatus() {
 function DirectPeerConnectCard() {
   const navigate = useNavigate();
   const [peerInput, setPeerInput] = useState(() => {
-    return localStorage.getItem("last_mesh_peer") || "192.168.0.4:7878";
+    return localStorage.getItem("last_mesh_peer") || "";
   });
   const [connecting, setConnecting] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ isError: boolean; text: string } | null>(null);
+
+  const scanLan = useCallback(async () => {
+    setScanning(true);
+    try {
+      const peers = await discoverMeshPeers();
+      if (peers.length > 0) {
+        setPeerInput(peers[0].addr);
+        setStatusMsg({
+          isError: false,
+          text: `Nodo PC detectado: ${peers[0].serving_model_id || "Modelo listo"} (${peers[0].addr})`,
+        });
+      }
+    } catch {
+      // ignore
+    } finally {
+      setScanning(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!localStorage.getItem("last_mesh_peer")) {
+      scanLan();
+    }
+  }, [scanLan]);
 
   const handleConnect = useCallback(async () => {
     const target = peerInput.trim();
@@ -284,11 +309,18 @@ function DirectPeerConnectCard() {
             </h2>
             <Badge variant="accent">P2P Directo</Badge>
           </div>
-          <span className="text-[11px] text-text-muted">Sin necesidad de internet</span>
+          <button
+            type="button"
+            onClick={scanLan}
+            disabled={scanning}
+            className="rounded-[var(--radius-sm)] border border-border bg-surface-overlay px-2.5 py-1 text-[11px] text-text-secondary hover:text-text-primary disabled:opacity-50"
+          >
+            {scanning ? "Buscando PC…" : "🔍 Auto-detectar PC"}
+          </button>
         </div>
 
         <p className="text-xs text-text-muted">
-          Ingresa la IP local de tu PC para chatear usando su procesador y modelo de IA directamente:
+          Conéctate por WiFi local a tu PC para usar su procesador/GPU sin gastar RAM ni batería (0 Karma):
         </p>
 
         <div className="flex flex-col sm:flex-row gap-2 mt-1">
@@ -296,7 +328,7 @@ function DirectPeerConnectCard() {
             type="text"
             value={peerInput}
             onChange={(e) => setPeerInput(e.target.value)}
-            placeholder="ej. 192.168.0.4:7878"
+            placeholder="ej. 192.168.0.6:7878"
             className="flex-1 rounded-[var(--radius-md)] border border-border bg-surface-overlay px-3 py-2 text-xs font-mono text-text-primary focus:border-paw-500 focus:outline-none"
           />
           <Button

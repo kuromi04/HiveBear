@@ -21,7 +21,7 @@
 <p align="center">
   <a href="https://github.com/kuromi04/TermuxHiveBear"><img src="https://img.shields.io/badge/Termux-Supported-brightgreen?logo=android" alt="Termux Support" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
-  <a href="https://github.com/kuromi04/HiveBear/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.41-cyan.svg" alt="Latest Release" /></a>
+  <a href="https://github.com/kuromi04/HiveBear/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.42-cyan.svg" alt="Latest Release" /></a>
   <a href="https://github.com/kuromi04/HiveBear/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/kuromi04/HiveBear/release.yml?label=release%20build" alt="Release build" /></a>
   <a href="https://kuromi04.github.io/HiveBear/"><img src="https://img.shields.io/badge/Official%20Website-Online-ff007f.svg" alt="Official Website" /></a>
 </p>
@@ -31,7 +31,8 @@
   <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-Download%20.exe-0078D6?logo=windows&logoColor=white" alt="Download Windows .exe" /></a>
   <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.dmg"><img src="https://img.shields.io/badge/macOS-Download%20.dmg-000000?logo=apple&logoColor=white" alt="Download macOS .dmg" /></a>
   <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x86_64.AppImage"><img src="https://img.shields.io/badge/Linux-Download%20.AppImage-FCC624?logo=linux&logoColor=black" alt="Download Linux .AppImage" /></a>
-  <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.apk"><img src="https://img.shields.io/badge/Android-Download%20APK-3DDC84?logo=android&logoColor=white" alt="Download Android APK" /></a>
+  <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk"><img src="https://img.shields.io/badge/Android-APK%20ARM64%20(40MB)-3DDC84?logo=android&logoColor=white" alt="Download Android ARM64 APK" /></a>
+  <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.apk"><img src="https://img.shields.io/badge/Android-APK%20Universal-2EA44F?logo=android&logoColor=white" alt="Download Android Universal APK" /></a>
 </p>
 
 <p align="center">
@@ -48,7 +49,7 @@
 - 📖 **New Visual Documentation:** Read our [Beginner's Guide to HiveBear P2P Magic](docs/HOW_IT_WORKS.md).
 - 🚀 **hivebear-coordinator (P2P Signaling Server):** Dedicated, lightweight Rust HTTP server with Docker support to coordinate P2P mesh discovery, STUN hole-punching, and swarm matchmaking worldwide.
 - 🛡️ **Cybersecurity Hardened:** Mitigated Denial-of-Service (DoS) and memory leak risks by bounding signal buffers (max 50 queue per peer) and cleaning inactive state.
-- 📱 **Native Android APK (`v0.2.41`):** Dual signed (v1 + v2), responsive edge-to-edge UI, pure Rust Candle engine, WiFi Multicast discovery, and direct P2P LAN connection to desktop nodes.
+- 📱 **Native Android APK (`v0.2.42`):** Dual signed (v1 + v2), responsive edge-to-edge UI, pure Rust Candle engine, WiFi Multicast discovery, and direct P2P LAN connection to desktop nodes.
 - 🔗 **Direct LAN P2P Offloading:** Stream tokens directly from desktop nodes to phones via local WiFi IP with QUIC TLS 1.3 even when offline or when cloud coordinators are unreachable.
 - 📱 **Termux & Mobile Integration ([TermuxHiveBear](https://github.com/kuromi04/TermuxHiveBear)):** Seamlessly connect Android smartphones running Termux to your desktop AI mesh network.
 - 📥 **HF Nested Path Download Fix:** Resolved `OS error 3` path errors when downloading HuggingFace models with subdirectories (`Q4_K_M/model.gguf`).
@@ -58,7 +59,7 @@
 
 ---
 
-### 📸 Official Screenshots (`v0.2.41` — Desktop `.exe` & Android `.apk`)
+### 📸 Official Screenshots (`v0.2.42` — Desktop `.exe` & Android `.apk`)
 
 | 🪟 Desktop Dashboard & Live Karma | 🌐 P2P Mesh & Karma Leaderboard | 📱 Android APK (`PC Mesh` & Local GGUF) |
 | :---: | :---: | :---: |
@@ -102,20 +103,20 @@ HiveBear uses a **Dual Economy** so everyone can access heavy AI models — whet
 The desktop and mobile apps join the mesh automatically at launch when `mesh.enabled` and `mesh.auto_join`
 are true (both default to `true`) — you no longer need to press "Join" on the Mesh page.
 
-- **Default coordinator:** `http://34.63.209.220` (plain HTTP on port 80). It can be changed at any time in
-  **Mesh → Coordination Server**; the URL is normalized and validated before it is used.
-- **Self-hosting:** run the coordinator on any host reachable by all your nodes, then point the app at it:
+- **Default coordinator (HTTPS TLS):** `https://34-63-209-220.sslip.io` (backed by Caddy + Let's Encrypt SSL on port 443, with legacy `http://34.63.209.220` also active for backward compatibility). It can be changed at any time in
+  **Settings → Mesh → Coordination Server**; the URL is normalized and validated before it is used.
+- **Self-hosting:** run the coordinator on any host reachable by all your nodes (or enable automatic free HTTPS with `scripts/enable-https-sslip.sh`), then point the app at it:
 
   ```bash
   cargo run --release -p hivebear-coordinator -- --port 7879
   # or, with Docker:  docker run -p 7879:7879 hivebear-coordinator
-  # then set coordination_server = "http://YOUR-HOST:7879"
+  # then set coordination_server = "https://YOUR-DOMAIN"
   ```
 - **`peers: 0` is expected on an empty network.** A node only appears once a *second* node registers and
   heartbeats to the same coordinator. Check the live registry from any machine:
 
   ```bash
-  curl http://34.63.209.220/dashboard     # {"nodes":[...],"total_active_nodes":N}
+  curl https://34-63-209-220.sslip.io/dashboard     # {"nodes":[...],"total_active_nodes":N}
   ```
 - **Android:** release APKs are built with `usesCleartextTraffic="true"` because a plain-`http://`
   coordinator is blocked by Android's API 28+ default policy. Keep that flag if you self-host over HTTP.
@@ -201,7 +202,7 @@ Before building, install all required dependencies automatically:
 - 📖 **Nueva Documentación Visual:** Lee nuestra [Guía para principiantes: Cómo funciona la Magia P2P](docs/HOW_IT_WORKS.md).
 - 🚀 **Servidor Coordinador P2P (`hivebear-coordinator`):** Servidor HTTP ultraligero en Rust con Docker para señalización, STUN hole-punching y emparejamiento de nodos global.
 - 🛡️ **Seguridad Mejorada:** Prevención de ataques DoS y fugas de memoria con buffers acotados (máximo 50 mensajes en cola por nodo) y purga automática de nodos inactivos.
-- 📱 **APK Nativo para Android (`v0.2.41`):** Doble firma (v1 + v2) para instalación universal, interfaz responsive edge-to-edge, motor puro Rust Candle, auto-descubrimiento WiFi Multicast y conexión directa a PCs.
+- 📱 **APK Nativo para Android (`v0.2.42`):** Doble firma (v1 + v2) para instalación universal, interfaz responsive edge-to-edge, motor puro Rust Candle, auto-descubrimiento WiFi Multicast y conexión directa a PCs.
 - 🔗 **Inferencia Directa P2P en Red Local (LAN):** Chatea en tu móvil usando el poder de procesamiento y modelos de tu PC vía WiFi (IP local) con cifrado QUIC TLS 1.3, sin depender de internet ni servidores coordinadores caídos.
 - 📱 **Integración Móvil Android ([TermuxHiveBear](https://github.com/kuromi04/TermuxHiveBear)):** Conecta cualquier smartphone Android a la red distribuida de IA.
 - 📥 **Corrección de Rutas Anidadas HF:** Solución al error `OS error 3` al descargar modelos de HuggingFace en subdirectorios.
