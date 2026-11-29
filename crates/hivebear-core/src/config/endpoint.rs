@@ -23,9 +23,9 @@ pub const DEFAULT_COORDINATOR_PORT: u16 = 7879;
 
 /// Single source of truth for the built-in coordination server.
 ///
-/// NOTE: change this one line when the deployment moves. Keep an explicit port
-/// only when it is not the scheme default.
-pub const DEFAULT_COORDINATOR_URL: &str = "http://34.63.209.220";
+/// Backed by Caddy + Let's Encrypt TLS on `https://34-63-209-220.sslip.io`
+/// (with plain HTTP on `http://34.63.209.220` also active for backward compatibility).
+pub const DEFAULT_COORDINATOR_URL: &str = "https://34-63-209-220.sslip.io";
 
 /// Reason a coordination-server URL was rejected.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -149,10 +149,16 @@ fn resolve(raw: &str, strict: bool) -> Result<String, CoordinatorUrlError> {
         };
     }
 
-    let host = if !strict && host == "34.66.188.245" {
-        "34.63.209.220".to_string()
+    let (host, upgraded_to_https) =
+        if !strict && (host == "34.66.188.245" || host == "34.63.209.220") && port_text.is_none() {
+            ("34-63-209-220.sslip.io".to_string(), true)
+        } else {
+            (host, false)
+        };
+    let scheme = if upgraded_to_https {
+        "https".to_string()
     } else {
-        host
+        scheme
     };
 
     let authority = match port_text.as_deref() {
@@ -183,7 +189,7 @@ mod tests {
     /// for this deployment).
     #[test]
     fn built_in_default_matches_the_live_deployment() {
-        assert_eq!(DEFAULT_COORDINATOR_URL, "http://34.63.209.220");
+        assert_eq!(DEFAULT_COORDINATOR_URL, "https://34-63-209-220.sslip.io");
         assert_eq!(
             normalize_coordination_server(DEFAULT_COORDINATOR_URL),
             DEFAULT_COORDINATOR_URL
@@ -193,15 +199,14 @@ mod tests {
 
     #[test]
     fn a_missing_scheme_is_added_and_the_port_is_left_alone() {
-        // The critical regression guard: no hidden `:7879` and no hidden port
-        // rewrite of a working host.
+        // Legacy IP 34.63.209.220 automatically upgrades to HTTPS sslip.io domain.
         assert_eq!(
             normalize_coordination_server("34.63.209.220"),
-            "http://34.63.209.220"
+            "https://34-63-209-220.sslip.io"
         );
         assert_eq!(
             normalize_coordination_server("http://34.63.209.220"),
-            "http://34.63.209.220"
+            "https://34-63-209-220.sslip.io"
         );
         assert_eq!(
             normalize_coordination_server("localhost"),
@@ -243,7 +248,7 @@ mod tests {
         // the mesh used to report as a silent zero-peer state.
         assert_eq!(
             normalize_coordination_server("http://34.63.209.220/"),
-            "http://34.63.209.220"
+            "https://34-63-209-220.sslip.io"
         );
         assert_eq!(
             normalize_coordination_server("  http://host:7879///  "),
