@@ -32,6 +32,7 @@ ignore = [
     "RUSTSEC-2025-0100",  # unic-ucd-ident: unmaintained.
     "RUSTSEC-2025-0119",  # number_prefix: unmaintained byte-size formatter (indicatif).
     "RUSTSEC-2026-0543",  # chrono: unmaintained notice.
+    "RUSTSEC-2026-0620",  # curve25519-dalek: AVX-512 nightly-only bug; stable builds unaffected.
 
     # ── bincode: unmaintained, and we use it directly for the mesh wire format ──
     # Not a known vulnerability, but this is the one entry here with real blast
