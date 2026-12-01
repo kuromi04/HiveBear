@@ -99,11 +99,33 @@ struct NodeEntry {
     authenticated: bool,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+struct RelayJob {
+    pub request_id: String,
+    pub worker_node_id: String,
+    pub client_node_id: String,
+    pub model_id: String,
+    pub messages_json: String,
+    pub max_tokens: u32,
+    pub temperature: f32,
+    pub created_ts: u64,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct RelayResultState {
+    pub text: String,
+    pub is_done: bool,
+    pub error: Option<String>,
+    pub updated_ts: u64,
+}
+
 struct CoordinatorState {
     nodes: DashMap<String, NodeEntry>,
     signals: DashMap<String, Vec<serde_json::Value>>,
     karma: DashMap<String, i64>,
     devices: DashMap<String, DeviceLedgerRecord>,
+    relay_jobs: DashMap<String, Vec<RelayJob>>,
+    relay_results: DashMap<String, RelayResultState>,
     /// Receipt replay cache: `receipt_key` -> unix timestamp seconds
     processed_receipts: DashMap<String, u64>,
     /// Rolling hourly rate limit per `(client, worker)` pair: `(window_start_ts, karma_earned)`
@@ -171,6 +193,8 @@ impl CoordinatorState {
             signals: DashMap::new(),
             karma,
             devices,
+            relay_jobs: DashMap::new(),
+            relay_results: DashMap::new(),
             processed_receipts,
             pair_hourly_karma: DashMap::new(),
             last_decay_ts: AtomicU64::new(last_decay_ts),
@@ -344,6 +368,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/karma/devices", get(dashboard))
         .route("/karma/balance", get(get_karma_balance))
         .route("/karma/claim", post(claim_karma))
+        .route("/relay/request", post(relay_enqueue))
+        .route("/relay/poll", get(relay_poll))
+        .route("/relay/reply", post(relay_reply))
+        .route("/relay/result", get(relay_result))
         .layer(DefaultBodyLimit::max(MAX_HTTP_BODY_BYTES))
         .layer(cors)
         .with_state(state);
@@ -895,4 +923,125 @@ async fn dashboard(State(state): State<SharedState>) -> Json<serde_json::Value> 
         "nodes": peer_list,
         "devices": devices_json,
     }))
+}
+
+#[derive(Deserialize)]
+struct RelayEnqueuePayload {
+    worker_node_id: String,
+    client_node_id: String,
+    model_id: String,
+    messages_json: String,
+    max_tokens: Option<u32>,
+    temperature: Option<f32>,
+}
+
+async fn relay_enqueue(
+    State(state): State<SharedState>,
+    Json(req): Json<RelayEnqueuePayload>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    if validate_ed25519_node_id(&req.worker_node_id).is_err()
+        || validate_ed25519_node_id(&req.client_node_id).is_err()
+    {
+        return Err((StatusCode::BAD_REQUEST, "Invalid node_id".into()));
+    }
+    if req.messages_json.len() > 48 * 1024 {
+        return Err((
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Prompt too large for relay".into(),
+        ));
+    }
+    static RELAY_SEQ: AtomicU64 = AtomicU64::new(1);
+    let now = unix_now();
+    let seq = RELAY_SEQ.fetch_add(1, Ordering::Relaxed);
+    let request_id = format!("relay-{now}-{seq}");
+    let job = RelayJob {
+        request_id: request_id.clone(),
+        worker_node_id: req.worker_node_id.clone(),
+        client_node_id: req.client_node_id,
+        model_id: req.model_id,
+        messages_json: req.messages_json,
+        max_tokens: req.max_tokens.unwrap_or(1024).clamp(1, 2048),
+        temperature: req.temperature.unwrap_or(0.7),
+        created_ts: now,
+    };
+
+    let mut q = state.relay_jobs.entry(req.worker_node_id).or_default();
+    if q.len() >= 16 {
+        return Err((
+            StatusCode::TOO_MANY_REQUESTS,
+            "Worker relay queue full".into(),
+        ));
+    }
+    q.push(job);
+    state.relay_results.insert(
+        request_id.clone(),
+        RelayResultState {
+            text: String::new(),
+            is_done: false,
+            error: None,
+            updated_ts: now,
+        },
+    );
+    Ok(Json(json!({ "request_id": request_id })))
+}
+
+#[derive(Deserialize)]
+struct RelayPollQuery {
+    node_id: String,
+}
+
+async fn relay_poll(
+    State(state): State<SharedState>,
+    Query(q): Query<RelayPollQuery>,
+) -> Json<Vec<RelayJob>> {
+    if let Some((_, jobs)) = state.relay_jobs.remove(&q.node_id) {
+        Json(jobs)
+    } else {
+        Json(Vec::new())
+    }
+}
+
+#[derive(Deserialize)]
+struct RelayReplyPayload {
+    request_id: String,
+    text: String,
+    is_done: bool,
+    error: Option<String>,
+}
+
+async fn relay_reply(
+    State(state): State<SharedState>,
+    Json(rep): Json<RelayReplyPayload>,
+) -> StatusCode {
+    let mut entry = state.relay_results.entry(rep.request_id).or_default();
+    if !rep.text.is_empty() {
+        entry.text.push_str(&rep.text);
+    }
+    if rep.error.is_some() {
+        entry.error = rep.error;
+    }
+    entry.is_done = rep.is_done;
+    entry.updated_ts = unix_now();
+    StatusCode::OK
+}
+
+#[derive(Deserialize)]
+struct RelayResultQuery {
+    request_id: String,
+}
+
+async fn relay_result(
+    State(state): State<SharedState>,
+    Query(q): Query<RelayResultQuery>,
+) -> Json<RelayResultState> {
+    if let Some(r) = state.relay_results.get(&q.request_id) {
+        Json(r.value().clone())
+    } else {
+        Json(RelayResultState {
+            text: String::new(),
+            is_done: true,
+            error: Some("Relay request not found or expired".into()),
+            updated_ts: unix_now(),
+        })
+    }
 }

@@ -13,6 +13,8 @@ pub struct MeshPeerSession {
     pub handle_id: u64,
     pub peer_addr: std::net::SocketAddr,
     pub model_name: String,
+    pub worker_node_id: Option<String>,
+    pub use_relay: bool,
 }
 use tracing::info;
 
@@ -411,12 +413,116 @@ impl AppState {
             registry: self.registry.clone(),
             load_lock: Arc::new(tokio::sync::Mutex::new(())),
         });
+        let relay_handler = handler.clone();
+        let relay_coord = worker_coordinator_url.clone();
+        let relay_node_id = node.local_id.to_hex();
+        let relay_http = self.http_client.clone();
         let worker_transport = node.transport.clone();
         tauri::async_runtime::spawn(async move {
             let daemon = hivebear_mesh::MeshWorkerDaemon::new(handler, worker_transport)
                 .with_coordinator(worker_coordinator_url);
             daemon.run().await;
         });
+
+        // Spawn HTTPS Relay worker loop so mobile 4G/5G & firewalled peers worldwide can reach this PC
+        if !relay_coord.trim().is_empty() {
+            tauri::async_runtime::spawn(async move {
+                use futures::StreamExt;
+                let base = relay_coord.trim_end_matches('/').to_string();
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+                    let poll_url = format!("{base}/relay/poll?node_id={relay_node_id}");
+                    let Ok(resp) = relay_http.get(&poll_url).send().await else {
+                        continue;
+                    };
+                    if !resp.status().is_success() {
+                        continue;
+                    }
+                    let Ok(jobs) = resp.json::<Vec<serde_json::Value>>().await else {
+                        continue;
+                    };
+                    for job in jobs {
+                        let req_id = job["request_id"].as_str().unwrap_or("").to_string();
+                        let model_id = job["model_id"].as_str().unwrap_or("default").to_string();
+                        let messages_json =
+                            job["messages_json"].as_str().unwrap_or("[]").to_string();
+                        let max_tokens = job["max_tokens"].as_u64().unwrap_or(1024) as u32;
+                        let temperature = job["temperature"].as_f64().unwrap_or(0.7) as f32;
+                        if req_id.is_empty() {
+                            continue;
+                        }
+                        let h = relay_handler.clone();
+                        let http = relay_http.clone();
+                        let reply_url = format!("{base}/relay/reply");
+                        tokio::spawn(async move {
+                            match h
+                                .handle_inference(
+                                    &model_id,
+                                    &messages_json,
+                                    max_tokens,
+                                    temperature,
+                                )
+                                .await
+                            {
+                                Ok(mut stream) => {
+                                    while let Some(item) = stream.next().await {
+                                        match item {
+                                            Ok(tok) => {
+                                                let _ = http
+                                                    .post(&reply_url)
+                                                    .json(&serde_json::json!({
+                                                        "request_id": req_id,
+                                                        "text": tok,
+                                                        "is_done": false,
+                                                        "error": null
+                                                    }))
+                                                    .send()
+                                                    .await;
+                                            }
+                                            Err(e) => {
+                                                let _ = http
+                                                    .post(&reply_url)
+                                                    .json(&serde_json::json!({
+                                                        "request_id": req_id,
+                                                        "text": "",
+                                                        "is_done": true,
+                                                        "error": e
+                                                    }))
+                                                    .send()
+                                                    .await;
+                                                return;
+                                            }
+                                        }
+                                    }
+                                    let _ = http
+                                        .post(&reply_url)
+                                        .json(&serde_json::json!({
+                                            "request_id": req_id,
+                                            "text": "",
+                                            "is_done": true,
+                                            "error": null
+                                        }))
+                                        .send()
+                                        .await;
+                                }
+                                Err(e) => {
+                                    let _ = http
+                                        .post(&reply_url)
+                                        .json(&serde_json::json!({
+                                            "request_id": req_id,
+                                            "text": "",
+                                            "is_done": true,
+                                            "error": e
+                                        }))
+                                        .send()
+                                        .await;
+                                }
+                            }
+                        });
+                    }
+                }
+            });
+        }
 
         // Start in background — never blocks the caller
         node.start_background(listen_addr, local_info);

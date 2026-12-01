@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* ── Color Palette (Electric Blue + Deep Slate) ─────────────────── */
+  /* ── Color Palette (Electric Blue + Crimson Red + Deep Slate) ───── */
   --color-paw-50: #eff6ff;
   --color-paw-100: #dbeafe;
   --color-paw-200: #bfdbfe;
@@ -12,6 +12,9 @@
   --color-paw-700: #1d4ed8;
   --color-paw-800: #1e40af;
   --color-paw-900: #1e3a8a;
+  --color-crimson-400: #fb7185;
+  --color-crimson-500: #ef4444;
+  --color-crimson-600: #dc2626;
   --color-surface: #0b101b;
   --color-surface-raised: #131b2b;
   --color-surface-overlay: #1a2438;
@@ -21,7 +24,7 @@
   --color-text-muted: #647496;
   --color-success: #2dcc70;
   --color-warning: #f7b731;
-  --color-danger: #e74c3c;
+  --color-danger: #ef4444;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 

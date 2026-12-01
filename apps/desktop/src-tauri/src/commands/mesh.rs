@@ -394,6 +394,7 @@ pub async fn connect_mesh_peer(
     state: State<'_, AppState>,
     peer_addr: String,
     model_name: Option<String>,
+    node_id: Option<String>,
 ) -> CmdResult<crate::commands::inference::LoadedModel> {
     let cleaned = peer_addr
         .trim()
@@ -418,8 +419,18 @@ pub async fn connect_mesh_peer(
         },
     };
 
-    // Probe the peer to verify QUIC reachability and auto-detect the model running on the PC
-    let probed_model = probe_peer_model(&state, sa, 4000).await?;
+    // Probe the peer over direct QUIC; if unreachable (e.g. mobile 4G/5G CGNAT) and we have
+    // a coordinator `node_id`, transparently fall back to the HTTPS Relay.
+    let (probed_model, use_relay) = match probe_peer_model(&state, sa, 3500).await {
+        Ok(m) => (m, false),
+        Err(quic_err) => {
+            if node_id.as_deref().is_some_and(|s| !s.trim().is_empty()) {
+                (None, true)
+            } else {
+                return Err(quic_err);
+            }
+        }
+    };
 
     let provided = model_name.map(|s| s.trim().to_string()).filter(|s| {
         !s.is_empty()
@@ -440,6 +451,8 @@ pub async fn connect_mesh_peer(
         handle_id,
         peer_addr: sa,
         model_name: name.clone(),
+        worker_node_id: node_id.filter(|s| !s.trim().is_empty()),
+        use_relay,
     };
 
     {

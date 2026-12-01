@@ -195,8 +195,8 @@ export function getMeshConnectionStatus(): Promise<MeshConnectionStatus> {
   return invoke("get_mesh_connection_status", undefined, { silent: true });
 }
 
-export function connectMeshPeer(peerAddr: string, modelName?: string): Promise<LoadedModel> {
-  return invoke("connect_mesh_peer", { peerAddr, modelName });
+export function connectMeshPeer(peerAddr: string, modelName?: string, nodeId?: string): Promise<LoadedModel> {
+  return invoke("connect_mesh_peer", { peerAddr, modelName, nodeId });
 }
 
 export interface DiscoveredMeshPeer {

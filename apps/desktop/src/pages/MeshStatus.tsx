@@ -473,7 +473,7 @@ function NetworkKarmaLeaderboard({ coordinatorUrl }: { coordinatorUrl: string })
                       <button
                         onClick={async () => {
                           try {
-                            await connectMeshPeer(node.addr, node.serving_model_id || undefined);
+                            await connectMeshPeer(node.addr, node.serving_model_id || undefined, node.node_id);
                             navigate("/chat");
                           } catch (e) {
                             console.error(e);

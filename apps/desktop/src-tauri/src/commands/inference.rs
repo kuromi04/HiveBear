@@ -164,6 +164,124 @@ pub async fn stream_chat(
     Ok(full_text)
 }
 
+async fn stream_mesh_relay_chat(
+    state: &AppState,
+    window: tauri::WebviewWindow,
+    worker_node_id: &str,
+    model_name: &str,
+    messages: Vec<ChatMessage>,
+    temperature: Option<f32>,
+    max_tokens: Option<u32>,
+) -> CmdResult<String> {
+    use tauri::Emitter;
+
+    let coord_url = {
+        let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        cfg.mesh.normalized_coordination_server()
+    };
+    let base = coord_url.trim_end_matches('/').to_string();
+
+    let identity_path = state.paths.data_dir.join("node_identity.key");
+    let identity = hivebear_mesh::NodeIdentity::load_or_generate(&identity_path)
+        .unwrap_or_else(|_| hivebear_mesh::NodeIdentity::generate());
+    let client_id = identity.node_id.to_hex();
+
+    let messages_json =
+        serde_json::to_string(&messages).map_err(|e| format!("Serialization error: {e}"))?;
+
+    let enqueue_resp = state
+        .http_client
+        .post(format!("{base}/relay/request"))
+        .json(&serde_json::json!({
+            "worker_node_id": worker_node_id,
+            "client_node_id": client_id,
+            "model_id": model_name,
+            "messages_json": messages_json,
+            "max_tokens": max_tokens.unwrap_or(1024).min(2048),
+            "temperature": temperature.unwrap_or(0.7),
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("Relay HTTPS unreachable: {e}"))?;
+
+    if !enqueue_resp.status().is_success() {
+        let txt = enqueue_resp.text().await.unwrap_or_default();
+        return Err(format!("Relay rejected request: {txt}"));
+    }
+    let enqueue_json: serde_json::Value = enqueue_resp
+        .json()
+        .await
+        .map_err(|e| format!("Invalid relay response: {e}"))?;
+    let req_id = enqueue_json["request_id"]
+        .as_str()
+        .ok_or_else(|| "Missing request_id from relay".to_string())?
+        .to_string();
+
+    let _ = window.emit("chat-status", "Conectado por Relay HTTPS global…");
+    let mut emitted_len = 0usize;
+    let mut full_text = String::new();
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(180);
+
+    while tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(std::time::Duration::from_millis(450)).await;
+        let res_resp = match state
+            .http_client
+            .get(format!("{base}/relay/result?request_id={req_id}"))
+            .send()
+            .await
+        {
+            Ok(r) if r.status().is_success() => r,
+            _ => continue,
+        };
+        let Ok(data) = res_resp.json::<serde_json::Value>().await else {
+            continue;
+        };
+        if let Some(txt) = data["text"].as_str() {
+            if txt.len() > emitted_len {
+                let delta = &txt[emitted_len..];
+                if emitted_len == 0 {
+                    let _ = window.emit("chat-status", "");
+                }
+                let _ = window.emit("chat-token", delta);
+                emitted_len = txt.len();
+                full_text = txt.to_string();
+            }
+        }
+        if let Some(err) = data["error"].as_str() {
+            if !err.is_empty() {
+                let _ = window.emit("chat-error", err);
+                let _ = window.emit("chat-done", ());
+                return Err(err.to_string());
+            }
+        }
+        if data["is_done"].as_bool().unwrap_or(false) {
+            break;
+        }
+    }
+
+    let _ = window.emit("chat-done", ());
+    if full_text.trim().is_empty() {
+        return Err("Tiempo de espera agotado esperando respuesta por Relay HTTPS.".into());
+    }
+
+    // Award Karma for relayed inference
+    let approx_tokens = (full_text.split_whitespace().count() as u64).max(1);
+    if client_id != worker_node_id {
+        let receipt = hivebear_mesh::karma::WorkReceipt::sign(
+            &identity,
+            worker_node_id.to_string(),
+            approx_tokens,
+            false,
+        );
+        tauri::async_runtime::spawn(async move {
+            let client = hivebear_mesh::discovery::server::CoordinationServerClient::new(coord_url);
+            let _ = client.claim_karma_receipt(&receipt).await;
+        });
+    }
+
+    Ok(full_text)
+}
+
 #[tauri::command]
 pub async fn unload_model(state: State<'_, AppState>, handle_id: u64) -> CmdResult<()> {
     {
@@ -227,6 +345,21 @@ async fn stream_mesh_peer_chat(
 ) -> CmdResult<String> {
     use std::sync::Arc;
     use tauri::Emitter;
+
+    if session.use_relay {
+        if let Some(ref worker_id) = session.worker_node_id {
+            return stream_mesh_relay_chat(
+                state,
+                window,
+                worker_id,
+                &session.model_name,
+                messages,
+                temperature,
+                max_tokens,
+            )
+            .await;
+        }
+    }
 
     let identity_path = state.paths.data_dir.join("node_identity.key");
     let identity = hivebear_mesh::NodeIdentity::load_or_generate(&identity_path)
@@ -379,6 +512,124 @@ async fn stream_mesh_peer_chat(
                 "The remote mesh peer ({}) returned no output. Verify that the model is loaded on the peer.",
                 session.peer_addr
             ),
+        });
+    }
+
+    Ok(full_text)
+}
+
+async fn stream_mesh_relay_chat(
+    state: &AppState,
+    window: tauri::WebviewWindow,
+    worker_node_id: &str,
+    model_name: &str,
+    messages: Vec<ChatMessage>,
+    temperature: Option<f32>,
+    max_tokens: Option<u32>,
+) -> CmdResult<String> {
+    use tauri::Emitter;
+
+    let coord_url = {
+        let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        cfg.mesh.normalized_coordination_server()
+    };
+    let base = coord_url.trim_end_matches('/').to_string();
+
+    let identity_path = state.paths.data_dir.join("node_identity.key");
+    let identity = hivebear_mesh::NodeIdentity::load_or_generate(&identity_path)
+        .unwrap_or_else(|_| hivebear_mesh::NodeIdentity::generate());
+    let client_id = identity.node_id.to_hex();
+
+    let messages_json =
+        serde_json::to_string(&messages).map_err(|e| format!("Serialization error: {e}"))?;
+
+    let enqueue_resp = state
+        .http_client
+        .post(format!("{base}/relay/request"))
+        .json(&serde_json::json!({
+            "worker_node_id": worker_node_id,
+            "client_node_id": client_id,
+            "model_id": model_name,
+            "messages_json": messages_json,
+            "max_tokens": max_tokens.unwrap_or(1024).min(2048),
+            "temperature": temperature.unwrap_or(0.7),
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("Relay HTTPS unreachable: {e}"))?;
+
+    if !enqueue_resp.status().is_success() {
+        let txt = enqueue_resp.text().await.unwrap_or_default();
+        return Err(format!("Relay rejected request: {txt}"));
+    }
+    let enqueue_json: serde_json::Value = enqueue_resp
+        .json()
+        .await
+        .map_err(|e| format!("Invalid relay response: {e}"))?;
+    let req_id = enqueue_json["request_id"]
+        .as_str()
+        .ok_or_else(|| "Missing request_id from relay".to_string())?
+        .to_string();
+
+    let _ = window.emit("chat-status", "Conectado por Relay HTTPS global…");
+    let mut emitted_len = 0usize;
+    let mut full_text = String::new();
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(180);
+
+    while tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(std::time::Duration::from_millis(450)).await;
+        let res_resp = match state
+            .http_client
+            .get(format!("{base}/relay/result?request_id={req_id}"))
+            .send()
+            .await
+        {
+            Ok(r) if r.status().is_success() => r,
+            _ => continue,
+        };
+        let Ok(data) = res_resp.json::<serde_json::Value>().await else {
+            continue;
+        };
+        if let Some(txt) = data["text"].as_str() {
+            if txt.len() > emitted_len {
+                let delta = &txt[emitted_len..];
+                if emitted_len == 0 {
+                    let _ = window.emit("chat-status", "");
+                }
+                let _ = window.emit("chat-token", delta);
+                emitted_len = txt.len();
+                full_text = txt.to_string();
+            }
+        }
+        if let Some(err) = data["error"].as_str() {
+            if !err.is_empty() {
+                let _ = window.emit("chat-error", err);
+                let _ = window.emit("chat-done", ());
+                return Err(err.to_string());
+            }
+        }
+        if data["is_done"].as_bool().unwrap_or(false) {
+            break;
+        }
+    }
+
+    let _ = window.emit("chat-done", ());
+    if full_text.trim().is_empty() {
+        return Err("Tiempo de espera agotado esperando respuesta por Relay HTTPS.".into());
+    }
+
+    // Award Karma for relayed inference
+    let approx_tokens = (full_text.split_whitespace().count() as u64).max(1);
+    if client_id != worker_node_id {
+        let receipt = hivebear_mesh::karma::WorkReceipt::sign(
+            &identity,
+            worker_node_id.to_string(),
+            approx_tokens,
+            false,
+        );
+        tauri::async_runtime::spawn(async move {
+            let client = hivebear_mesh::discovery::server::CoordinationServerClient::new(coord_url);
+            let _ = client.claim_karma_receipt(&receipt).await;
         });
     }
 
