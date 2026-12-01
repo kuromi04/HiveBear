@@ -1,6 +1,6 @@
 use hivebear_core::{AppPaths, Config, HardwareProfile};
 use hivebear_inference::Orchestrator;
-use hivebear_mesh::MeshNode;
+use hivebear_mesh::{MeshInferenceHandler, MeshNode};
 use hivebear_persistence::ChatDatabase;
 use hivebear_registry::Registry;
 use std::collections::HashMap;
