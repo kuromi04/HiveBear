@@ -26,7 +26,7 @@ EXPOSE 7879
 ENTRYPOINT ["hivebear-coordinator", "--bind", "0.0.0.0", "--port", "7879", "--data-dir", "/data"]
 EOF
 
-docker build -t "${IMAGE}" "${TMP_BUILD_DIR}"
+docker build --no-cache -t "${IMAGE}" "${TMP_BUILD_DIR}"
 rm -rf "${TMP_BUILD_DIR}"
 
 echo "==> [3/4] Starting hivebear-coordinator container on 127.0.0.1:7879..."
