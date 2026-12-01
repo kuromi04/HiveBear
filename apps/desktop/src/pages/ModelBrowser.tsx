@@ -30,7 +30,10 @@ export default function ModelBrowser() {
   const goMesh = useCallback(() => navigate("/mesh"), [navigate]);
 
   const tiered = useMemo(() => {
-    const withTier = results.map((r) => ({ r, tier: classifyModel(r.metadata.params_billions, budget) }));
+    const withTier = results.map((r) => ({
+      r,
+      tier: classifyModel(r.metadata.params_billions, budget, r.compatibility_score),
+    }));
     const counts: Record<TierId, number> = { light: 0, balanced: 0, powerful: 0, too_big: 0 };
     withTier.forEach((x) => { counts[x.tier.id] += 1; });
     const visible = withTier.filter(({ tier }) => {

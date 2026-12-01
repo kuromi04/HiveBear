@@ -103,6 +103,7 @@ pub fn run() {
             commands::mesh::discover_mesh_peers,
             commands::mesh::connect_mesh_peer,
             commands::mesh::get_karma_status,
+            commands::mesh::get_karma_devices,
             commands::chat::list_conversations,
             commands::chat::create_conversation,
             commands::chat::get_conversation_messages,

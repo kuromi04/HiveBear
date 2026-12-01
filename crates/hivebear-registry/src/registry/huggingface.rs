@@ -151,7 +151,12 @@ impl HuggingFaceSource {
             .into_iter()
             .filter(|s| {
                 let lower = s.filename.to_lowercase();
-                lower.ends_with(".gguf") && !lower.contains("mmproj") && !lower.contains("imatrix")
+                let is_split_shard =
+                    lower.contains("-of-000") && !lower.contains("-00001-of-00001");
+                lower.ends_with(".gguf")
+                    && !lower.contains("mmproj")
+                    && !lower.contains("imatrix")
+                    && !is_split_shard
             })
             .map(|s| {
                 let quantization = parse_quantization_from_filename(&s.filename);

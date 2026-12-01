@@ -43,6 +43,34 @@ pub async fn install_model(
     if is_mobile {
         let builtins = hivebear_core::recommender::model_db::builtin_models();
         let id_lower = model_id.to_lowercase();
+        let unsupported = [
+            "qwen3",
+            "qwen-3",
+            "gemma",
+            "glm",
+            "phi-4",
+            "phi4",
+            "lfm",
+            "hyperclova",
+            "nemotron",
+            "mamba",
+            "rwkv",
+            "mixtral",
+            "deepseek-v",
+            "llava",
+            "-vl",
+            "vision",
+            "embed",
+        ];
+        if unsupported.iter().any(|pat| id_lower.contains(pat)) {
+            return Err(crate::error::CommandError {
+                message: format!(
+                    "El modelo '{model_id}' usa una arquitectura exclusiva de PC no soportada localmente en Android (motor Candle soporta Llama 3.2, Qwen 2.5, SmolLM2, TinyLlama, Mistral y Phi-3). Instálalo en tu PC y úsalo desde el móvil vía P2P Mesh."
+                ),
+                code: crate::error::ErrorCode::RegistryError,
+            }
+            .into());
+        }
         if let Some(entry) = builtins.iter().find(|e| {
             e.id == model_id
                 || e.huggingface_id

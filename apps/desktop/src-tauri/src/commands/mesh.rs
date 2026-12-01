@@ -477,7 +477,7 @@ pub async fn get_karma_status(state: State<'_, AppState>) -> CmdResult<KarmaStat
 
     let coordinator_url = {
         let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
-        cfg.mesh.coordination_server.clone()
+        cfg.mesh.normalized_coordination_server()
     };
 
     let karma = if !coordinator_url.trim().is_empty() {
@@ -496,5 +496,298 @@ pub async fn get_karma_status(state: State<'_, AppState>) -> CmdResult<KarmaStat
         tier: tier.as_str().to_string(),
         next_tier_at: hivebear_mesh::karma::KarmaTier::next_tier_threshold(karma),
         coordinator_url,
+    })
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone)]
+pub struct KarmaDeviceEntry {
+    pub node_id: String,
+    pub device_name: String,
+    pub os: String,
+    pub is_mobile: bool,
+    pub is_self: bool,
+    pub online: bool,
+    pub addr: String,
+    pub serving_model_id: Option<String>,
+    pub ram_bytes: u64,
+    pub vram_bytes: u64,
+    pub karma: i64,
+    pub karma_tier: String,
+    pub tokens_served: u64,
+    pub tokens_consumed: u64,
+}
+
+#[derive(serde::Serialize)]
+pub struct KarmaDevicesReport {
+    pub self_node_id: String,
+    pub coordinator_url: String,
+    pub coordinator_reachable: bool,
+    pub total_karma_circulating: i64,
+    pub total_tokens_served: u64,
+    pub devices: Vec<KarmaDeviceEntry>,
+}
+
+/// Fetch the complete per-device Karma & compute breakdown across this device, LAN peers,
+/// and the persistent cloud coordinator ledger.
+#[tauri::command]
+pub async fn get_karma_devices(state: State<'_, AppState>) -> CmdResult<KarmaDevicesReport> {
+    let identity_path = state.paths.data_dir.join("node_identity.key");
+    let identity = hivebear_mesh::NodeIdentity::load_or_generate(&identity_path)
+        .unwrap_or_else(|_| hivebear_mesh::NodeIdentity::generate());
+    let self_id = identity.node_id.to_hex();
+
+    let coordinator_url = {
+        let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        cfg.mesh.normalized_coordination_server()
+    };
+
+    let mut map: std::collections::HashMap<String, KarmaDeviceEntry> =
+        std::collections::HashMap::new();
+    let mut coordinator_reachable = false;
+    let mut total_karma_circulating: i64 = 0;
+    let mut total_tokens_served: u64 = 0;
+
+    if !coordinator_url.trim().is_empty() {
+        let dash_url = format!("{}/dashboard", coordinator_url.trim_end_matches('/'));
+        if let Ok(resp) = state
+            .http_client
+            .get(&dash_url)
+            .timeout(std::time::Duration::from_secs(6))
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(json) = resp.json::<serde_json::Value>().await {
+                    coordinator_reachable = true;
+                    // Parse `devices` (v0.2.43+ persistent per-device ledger) and `nodes` (online peers)
+                    for key in ["devices", "nodes"] {
+                        if let Some(arr) = json.get(key).and_then(|v| v.as_array()) {
+                            for item in arr {
+                                let Some(nid) = item.get("node_id").and_then(|v| v.as_str()) else {
+                                    continue;
+                                };
+                                let k = item.get("karma").and_then(|v| v.as_i64()).unwrap_or(0);
+                                let os = item
+                                    .get("os")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("")
+                                    .to_string();
+                                let is_mob = item
+                                    .get("is_mobile")
+                                    .and_then(|v| v.as_bool())
+                                    .unwrap_or_else(|| os == "android" || os == "ios");
+                                let dev_name = item
+                                    .get("device_name")
+                                    .and_then(|v| v.as_str())
+                                    .filter(|s| !s.is_empty())
+                                    .map(|s| s.to_string())
+                                    .unwrap_or_else(|| {
+                                        if is_mob {
+                                            "Android / Móvil".to_string()
+                                        } else if !os.is_empty() {
+                                            format!("{} PC", os.to_uppercase())
+                                        } else {
+                                            "Nodo HiveBear".to_string()
+                                        }
+                                    });
+                                let online = item
+                                    .get("online")
+                                    .and_then(|v| v.as_bool())
+                                    .unwrap_or(key == "nodes");
+                                let addr = item
+                                    .get("addr")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("")
+                                    .to_string();
+                                let model = item
+                                    .get("serving_model_id")
+                                    .and_then(|v| v.as_str())
+                                    .map(|s| s.to_string());
+                                let ram =
+                                    item.get("ram_bytes").and_then(|v| v.as_u64()).unwrap_or(0);
+                                let vram =
+                                    item.get("vram_bytes").and_then(|v| v.as_u64()).unwrap_or(0);
+                                let served = item
+                                    .get("tokens_served")
+                                    .and_then(|v| v.as_u64())
+                                    .unwrap_or((k.max(0) as u64) * 10);
+                                let consumed = item
+                                    .get("tokens_consumed")
+                                    .and_then(|v| v.as_u64())
+                                    .unwrap_or(0);
+
+                                map.entry(nid.to_string())
+                                    .and_modify(|existing| {
+                                        existing.online |= online;
+                                        if existing.addr.is_empty() && !addr.is_empty() {
+                                            existing.addr = addr.clone();
+                                        }
+                                        if existing.serving_model_id.is_none() && model.is_some() {
+                                            existing.serving_model_id = model.clone();
+                                        }
+                                        if ram > existing.ram_bytes {
+                                            existing.ram_bytes = ram;
+                                        }
+                                        if vram > existing.vram_bytes {
+                                            existing.vram_bytes = vram;
+                                        }
+                                    })
+                                    .or_insert(KarmaDeviceEntry {
+                                        node_id: nid.to_string(),
+                                        device_name: dev_name,
+                                        os,
+                                        is_mobile: is_mob,
+                                        is_self: nid == self_id,
+                                        online,
+                                        addr,
+                                        serving_model_id: model,
+                                        ram_bytes: ram,
+                                        vram_bytes: vram,
+                                        karma: k,
+                                        karma_tier: hivebear_mesh::karma::KarmaTier::from_balance(
+                                            k,
+                                        )
+                                        .as_str()
+                                        .to_string(),
+                                        tokens_served: served,
+                                        tokens_consumed: consumed,
+                                    });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Merge known LAN peers from local MeshNode
+    let mesh_opt = {
+        let guard = state.mesh_node.lock().unwrap_or_else(|e| e.into_inner());
+        guard.clone()
+    };
+    if let Some(node) = mesh_opt {
+        for entry in node.peers.iter() {
+            let (p, _) = entry.value();
+            let nid = p.node_id.to_hex();
+            let is_mob = p.hardware.platform.is_mobile || p.hardware.platform.os == "android";
+            map.entry(nid.clone())
+                .and_modify(|e| {
+                    e.online = true;
+                    if e.serving_model_id.is_none() {
+                        e.serving_model_id = p.serving_model_id.clone();
+                    }
+                })
+                .or_insert_with(|| KarmaDeviceEntry {
+                    node_id: nid.clone(),
+                    device_name: if is_mob {
+                        "Android / Móvil (LAN)".into()
+                    } else {
+                        format!("{} PC (LAN)", p.hardware.platform.os.to_uppercase())
+                    },
+                    os: p.hardware.platform.os.clone(),
+                    is_mobile: is_mob,
+                    is_self: nid == self_id,
+                    online: true,
+                    addr: p.addr.to_string(),
+                    serving_model_id: p.serving_model_id.clone(),
+                    ram_bytes: p.available_memory_bytes,
+                    vram_bytes: p.available_vram_bytes,
+                    karma: 0,
+                    karma_tier: "COMMUNITY".into(),
+                    tokens_served: 0,
+                    tokens_consumed: 0,
+                });
+        }
+    }
+
+    // Ensure THIS device is always present in the per-device breakdown
+    let self_is_mobile = cfg!(target_os = "android")
+        || cfg!(target_os = "ios")
+        || state.profile.platform.is_mobile
+        || state.profile.platform.os == "android";
+    let self_vram: u64 = state.profile.gpus.iter().map(|g| g.vram_bytes).sum();
+    let self_model = state.detect_serving_model_id();
+    let self_port = {
+        let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        cfg.mesh.port
+    };
+    let self_addr = hivebear_mesh::nat::discover_local_ip()
+        .map(|ip| format!("{ip}:{self_port}"))
+        .unwrap_or_else(|| format!("127.0.0.1:{self_port}"));
+    let self_label = if self_is_mobile {
+        format!("Este Móvil ({})", state.profile.platform.arch)
+    } else {
+        format!(
+            "Esta PC {} ({})",
+            state.profile.platform.os.to_uppercase(),
+            state.profile.cpu.model_name
+        )
+    };
+
+    let self_karma_fallback = if !map.contains_key(&self_id) && !coordinator_url.trim().is_empty() {
+        let client = hivebear_mesh::discovery::server::CoordinationServerClient::new(
+            coordinator_url.clone(),
+        );
+        client.get_karma_balance(&self_id).await.unwrap_or(0)
+    } else {
+        0
+    };
+
+    map.entry(self_id.clone())
+        .and_modify(|e| {
+            e.is_self = true;
+            e.online = true;
+            e.device_name = self_label.clone();
+            if e.serving_model_id.is_none() {
+                e.serving_model_id = self_model.clone();
+            }
+            if e.addr.is_empty() {
+                e.addr = self_addr.clone();
+            }
+            if e.ram_bytes == 0 {
+                e.ram_bytes = state.profile.memory.total_bytes;
+            }
+            if e.vram_bytes == 0 {
+                e.vram_bytes = self_vram;
+            }
+        })
+        .or_insert_with(|| KarmaDeviceEntry {
+            node_id: self_id.clone(),
+            device_name: self_label,
+            os: state.profile.platform.os.clone(),
+            is_mobile: self_is_mobile,
+            is_self: true,
+            online: true,
+            addr: self_addr,
+            serving_model_id: self_model,
+            ram_bytes: state.profile.memory.total_bytes,
+            vram_bytes: self_vram,
+            karma: self_karma_fallback,
+            karma_tier: hivebear_mesh::karma::KarmaTier::from_balance(self_karma_fallback)
+                .as_str()
+                .to_string(),
+            tokens_served: (self_karma_fallback.max(0) as u64) * 10,
+            tokens_consumed: 0,
+        });
+
+    let mut devices: Vec<KarmaDeviceEntry> = map.into_values().collect();
+    for d in &devices {
+        total_karma_circulating += d.karma.max(0);
+        total_tokens_served = total_tokens_served.saturating_add(d.tokens_served);
+    }
+    devices.sort_by(|a, b| {
+        b.is_self
+            .cmp(&a.is_self)
+            .then_with(|| b.karma.cmp(&a.karma))
+            .then_with(|| b.online.cmp(&a.online))
+    });
+
+    Ok(KarmaDevicesReport {
+        self_node_id: self_id,
+        coordinator_url,
+        coordinator_reachable,
+        total_karma_circulating,
+        total_tokens_served,
+        devices,
     })
 }

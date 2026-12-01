@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useProfile, useRecommendations } from "../hooks/useProfile";
 import { useLoadedModels, useModelLoader } from "../hooks/useInference";
 import { useInstalledModels, useModelInstall } from "../hooks/useRegistry";
-import { getKarmaStatus, type KarmaStatus } from "../lib/invoke";
+import { getKarmaStatus, getKarmaDevices, type KarmaStatus, type KarmaDevicesReport } from "../lib/invoke";
 import ResourceGauge from "../components/ResourceGauge";
 import MeshStatusPill from "../components/MeshStatusPill";
 import { Card, Button, Badge, Surface, EmptyState } from "../components/ui";
@@ -21,20 +21,24 @@ export default function Dashboard() {
   const { loading: modelLoading, load } = useModelLoader();
   const { installing, install } = useModelInstall();
   const [karmaStatus, setKarmaStatus] = useState<KarmaStatus | null>(null);
+  const [karmaReport, setKarmaReport] = useState<KarmaDevicesReport | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
     const loadKarma = async () => {
       try {
-        const ks = await getKarmaStatus();
-        if (active) setKarmaStatus(ks);
+        const [ks, kr] = await Promise.all([getKarmaStatus(), getKarmaDevices()]);
+        if (active) {
+          setKarmaStatus(ks);
+          setKarmaReport(kr);
+        }
       } catch {
         // ignore transient offline error
       }
     };
     loadKarma();
-    const timer = setInterval(loadKarma, 30_000);
+    const timer = setInterval(loadKarma, 20_000);
     return () => {
       active = false;
       clearInterval(timer);
@@ -129,6 +133,62 @@ export default function Dashboard() {
               </Button>
             </div>
           </div>
+
+          {/* Per-Device Karma Breakdown directly on Dashboard */}
+          {karmaReport && karmaReport.devices.length > 0 && (
+            <div className="mt-3 border-t border-border/70 pt-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
+                <span className="font-semibold uppercase tracking-wide text-text-secondary">
+                  📊 Karma por Dispositivo ({karmaReport.devices.length})
+                </span>
+                <span>
+                  Red total: <strong className="text-success">+{karmaReport.total_karma_circulating} Karma</strong> ·{" "}
+                  {karmaReport.total_tokens_served.toLocaleString()} tokens servidos
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {karmaReport.devices.slice(0, 4).map((dev) => (
+                  <div
+                    key={dev.node_id}
+                    className={`flex items-center justify-between gap-2 rounded-[var(--radius-md)] border px-3 py-2 text-xs ${
+                      dev.is_self
+                        ? "border-paw-500/40 bg-paw-500/5"
+                        : "border-border bg-surface/80"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span>{dev.is_mobile ? "📱" : "🖥️"}</span>
+                        <span className="truncate font-medium text-text-primary">
+                          {dev.device_name}
+                        </span>
+                        {dev.is_self && (
+                          <span className="shrink-0 rounded bg-paw-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-paw-400">
+                            Este equipo
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-[10px] text-text-muted">
+                        <span className={dev.online ? "text-success" : "text-text-muted"}>
+                          {dev.online ? "● En línea" : "○ Guardado"}
+                        </span>
+                        {" · "}
+                        {dev.serving_model_id ? `Modelo: ${dev.serving_model_id}` : `ID ${dev.node_id.slice(0, 8)}…`}
+                        {dev.tokens_served > 0 && ` · ${dev.tokens_served.toLocaleString()} tok servidos`}
+                        {dev.tokens_consumed > 0 && ` · ${dev.tokens_consumed.toLocaleString()} tok usados`}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <span className="block font-mono text-sm font-bold text-success">
+                        +{dev.karma} pts
+                      </span>
+                      <span className="block text-[10px] text-text-muted">{dev.karma_tier}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </Card>
 
         {/* ── Zone 1: Hero / Status ─────────────────────────────────────── */}

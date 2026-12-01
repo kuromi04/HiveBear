@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getMeshStatus, saveMeshConfig, getMeshConfig, getMeshConnectionStatus, joinMesh, leaveMesh, connectMeshPeer, discoverMeshPeers } from "../lib/invoke";
+import { getMeshStatus, saveMeshConfig, getMeshConfig, getMeshConnectionStatus, joinMesh, leaveMesh, connectMeshPeer, discoverMeshPeers, getKarmaDevices, type KarmaDeviceEntry } from "../lib/invoke";
 import { useNavigate } from "react-router-dom";
 import type { MeshConnectionStatus } from "../lib/invoke";
 import type { MeshStatus as MeshStatusType } from "../types";
@@ -362,72 +362,25 @@ function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string
   );
 }
 
-interface CoordinatorNode {
-  node_id: string;
-  addr: string;
-  tier: string;
-  ram_bytes: number;
-  vram_bytes: number;
-  serving_model_id?: string | null;
-  karma?: number;
-}
-
 function NetworkKarmaLeaderboard({ coordinatorUrl }: { coordinatorUrl: string }) {
   const navigate = useNavigate();
-  const [nodes, setNodes] = useState<CoordinatorNode[]>([]);
+  const [devices, setDevices] = useState<KarmaDeviceEntry[]>([]);
+  const [totalKarma, setTotalKarma] = useState(0);
+  const [totalTokens, setTotalTokens] = useState(0);
+  const [reachable, setReachable] = useState(true);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const fetchDashboard = useCallback(async () => {
     setLoading(true);
-    let merged: CoordinatorNode[] = [];
-    let coordErr: string | null = null;
-
     try {
-      const lanPeers = await discoverMeshPeers();
-      for (const p of lanPeers) {
-        merged.push({
-          node_id: p.node_id,
-          addr: p.addr,
-          tier: p.source,
-          ram_bytes: 0,
-          vram_bytes: 0,
-          serving_model_id: p.serving_model_id,
-          karma: 0,
-        });
-      }
+      const report = await getKarmaDevices();
+      setDevices(report.devices);
+      setTotalKarma(report.total_karma_circulating);
+      setTotalTokens(report.total_tokens_served);
+      setReachable(report.coordinator_reachable);
     } catch {
-      // ignore LAN discovery error
-    }
-
-    try {
-      const target = coordinatorUrl.replace(/\/+$/, "");
-      const res = await fetch(`${target}/dashboard`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const coordNodes: CoordinatorNode[] = data.nodes || [];
-      for (const cn of coordNodes) {
-        const existingIdx = merged.findIndex((m) => m.node_id === cn.node_id);
-        if (existingIdx >= 0) {
-          merged[existingIdx] = {
-            ...cn,
-            addr: merged[existingIdx].addr || cn.addr,
-            serving_model_id: merged[existingIdx].serving_model_id || cn.serving_model_id,
-          };
-        } else {
-          merged.push(cn);
-        }
-      }
-      setError(null);
-    } catch (e) {
-      coordErr = e instanceof Error ? e.message : "Error connecting to coordinator";
-      if (merged.length === 0) {
-        setError(coordErr);
-      } else {
-        setError(null);
-      }
+      setReachable(false);
     } finally {
-      setNodes(merged);
       setLoading(false);
     }
   }, [coordinatorUrl]);
@@ -443,69 +396,80 @@ function NetworkKarmaLeaderboard({ coordinatorUrl }: { coordinatorUrl: string })
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-border pb-3">
         <div>
           <h2 className="text-sm font-semibold flex flex-wrap items-center gap-2">
-            <span>⚡ Network Swarm & Karma Leaderboard</span>
+            <span>⚡ Conteo de Karma por Dispositivo y Nodos P2P</span>
             <span className="text-[10px] bg-paw-500/10 text-paw-500 border border-paw-500/30 px-2 py-0.5 rounded-full font-mono">
-              LAN + Cloud Coordinator
+              {reachable ? "🔒 HTTPS Ledger Sincronizado" : "Modo LAN Local"}
             </span>
           </h2>
           <p className="text-xs text-text-muted mt-0.5">
-            Active peer nodes sharing compute across WiFi LAN and the decentralized mesh.
+            Total en red: <strong className="text-success">+{totalKarma} Karma</strong> ·{" "}
+            <strong>{totalTokens.toLocaleString()}</strong> tokens procesados entre dispositivos.
           </p>
         </div>
         <Button variant="ghost" size="sm" onClick={fetchDashboard} disabled={loading}>
-          {loading ? "Refreshing…" : "Refresh"}
+          {loading ? "Actualizando…" : "Actualizar"}
         </Button>
       </div>
 
-      {nodes.length === 0 ? (
+      {devices.length === 0 ? (
         <div className="rounded-[var(--radius-md)] bg-surface-overlay p-5 text-center text-xs text-text-muted space-y-1.5">
-          <p className="font-medium text-text-secondary">Modo Red Local WiFi (P2P)</p>
-          <p>
-            No se detectaron otros nodos automáticamente por broadcast.
-            Usa el cuadro de arriba para conectarte directamente a tu PC (ej. <span className="font-mono text-paw-400">192.168.0.4:7878</span>).
-          </p>
-          {error && (
-            <p className="text-[11px] text-text-muted/70 mt-1">
-              (Coordinador en la nube no disponible; operando 100% en red local)
-            </p>
-          )}
+          <p className="font-medium text-text-secondary">Cargando dispositivos…</p>
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-border/60 text-text-muted">
-                <th className="pb-2 pr-2 font-medium">Node ID</th>
-                <th className="pb-2 pr-2 font-medium">Address</th>
-                <th className="pb-2 pr-2 font-medium">Model</th>
-                <th className="pb-2 pr-2 font-medium">RAM / VRAM</th>
+                <th className="pb-2 pr-2 font-medium">Dispositivo</th>
+                <th className="pb-2 pr-2 font-medium">Estado / IP</th>
+                <th className="pb-2 pr-2 font-medium">Modelo</th>
+                <th className="pb-2 pr-2 font-medium">Tokens (Servidos / Usados)</th>
                 <th className="pb-2 pr-2 font-medium text-right">Karma</th>
-                <th className="pb-2 font-medium text-right">Action</th>
+                <th className="pb-2 font-medium text-right">Acción</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/30 font-mono">
-              {nodes.map((node) => {
-                const k = node.karma ?? 0;
-                return (
-                  <tr key={node.node_id} className="hover:bg-surface-overlay/40 transition-colors">
-                    <td className="py-2.5 pr-2 font-medium text-text-primary">
+            <tbody className="divide-y divide-border/30">
+              {devices.map((node) => (
+                <tr
+                  key={node.node_id}
+                  className={`transition-colors ${
+                    node.is_self ? "bg-paw-500/5" : "hover:bg-surface-overlay/40"
+                  }`}
+                >
+                  <td className="py-2.5 pr-2 font-medium text-text-primary">
+                    <div className="flex items-center gap-1.5">
+                      <span>{node.is_mobile ? "📱" : "🖥️"}</span>
+                      <span className="truncate max-w-[180px]">{node.device_name}</span>
+                      {node.is_self && (
+                        <span className="rounded bg-paw-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-paw-400">
+                          Tú
+                        </span>
+                      )}
+                    </div>
+                    <span className="block font-mono text-[10px] text-text-muted">
                       {node.node_id.slice(0, 12)}…
-                    </td>
-                    <td className="py-2.5 pr-2 text-text-muted">
-                      {node.addr}
-                    </td>
-                    <td className="py-2.5 pr-2 font-sans text-paw-400">
-                      {node.serving_model_id || "Auto-detect"}
-                    </td>
-                    <td className="py-2.5 pr-2 text-text-secondary">
-                      {node.ram_bytes > 0
-                        ? `${(node.ram_bytes / (1024 * 1024 * 1024)).toFixed(1)} GB / ${(node.vram_bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
-                        : node.tier}
-                    </td>
-                    <td className="py-2.5 pr-2 text-right font-bold text-success">
-                      +{k} pts
-                    </td>
-                    <td className="py-2.5 text-right font-sans">
+                    </span>
+                  </td>
+                  <td className="py-2.5 pr-2 font-mono text-[11px] text-text-muted">
+                    <span className={node.online ? "text-success" : "text-text-muted"}>
+                      {node.online ? "● Online" : "○ Historial"}
+                    </span>
+                    {node.addr && <span className="block">{node.addr}</span>}
+                  </td>
+                  <td className="py-2.5 pr-2 text-paw-400">
+                    {node.serving_model_id || (node.is_mobile ? "Cliente Móvil" : "Auto-detect")}
+                  </td>
+                  <td className="py-2.5 pr-2 font-mono text-[11px] text-text-secondary">
+                    +{node.tokens_served.toLocaleString()} / {node.tokens_consumed.toLocaleString()}
+                  </td>
+                  <td className="py-2.5 pr-2 text-right font-mono">
+                    <span className="font-bold text-success">+{node.karma} pts</span>
+                    <span className="block text-[10px] text-text-muted">{node.karma_tier}</span>
+                  </td>
+                  <td className="py-2.5 text-right">
+                    {node.is_self ? (
+                      <span className="text-[11px] text-text-muted">Activo</span>
+                    ) : node.addr ? (
                       <button
                         onClick={async () => {
                           try {
@@ -519,10 +483,12 @@ function NetworkKarmaLeaderboard({ coordinatorUrl }: { coordinatorUrl: string })
                       >
                         Chatear
                       </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                    ) : (
+                      <span className="text-[11px] text-text-muted">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

@@ -50,12 +50,47 @@ struct Args {
     data_dir: PathBuf,
 }
 
+#[derive(Clone, Serialize, Deserialize, Default)]
+struct DeviceLedgerRecord {
+    pub node_id: String,
+    #[serde(default)]
+    pub device_name: String,
+    #[serde(default)]
+    pub os: String,
+    #[serde(default)]
+    pub arch: String,
+    #[serde(default)]
+    pub is_mobile: bool,
+    #[serde(default)]
+    pub last_addr: String,
+    #[serde(default)]
+    pub serving_model_id: Option<String>,
+    #[serde(default)]
+    pub ram_bytes: u64,
+    #[serde(default)]
+    pub vram_bytes: u64,
+    #[serde(default)]
+    pub karma_earned: i64,
+    #[serde(default)]
+    pub karma_spent: i64,
+    #[serde(default)]
+    pub tokens_served: u64,
+    #[serde(default)]
+    pub tokens_consumed: u64,
+    #[serde(default)]
+    pub receipts_count: u64,
+    #[serde(default)]
+    pub last_seen_ts: u64,
+}
+
 #[derive(Serialize, Deserialize, Default)]
 struct PersistedLedger {
     balances: HashMap<String, i64>,
     last_decay_ts: u64,
     #[serde(default)]
     processed_receipts: HashMap<String, u64>,
+    #[serde(default)]
+    devices: HashMap<String, DeviceLedgerRecord>,
 }
 
 struct NodeEntry {
@@ -68,6 +103,7 @@ struct CoordinatorState {
     nodes: DashMap<String, NodeEntry>,
     signals: DashMap<String, Vec<serde_json::Value>>,
     karma: DashMap<String, i64>,
+    devices: DashMap<String, DeviceLedgerRecord>,
     /// Receipt replay cache: `receipt_key` -> unix timestamp seconds
     processed_receipts: DashMap<String, u64>,
     /// Rolling hourly rate limit per `(client, worker)` pair: `(window_start_ts, karma_earned)`
@@ -87,13 +123,30 @@ impl CoordinatorState {
     fn load_or_new(data_dir: &std::path::Path) -> Self {
         let ledger_path = data_dir.join("karma_ledger.json");
         let karma = DashMap::new();
+        let devices: DashMap<String, DeviceLedgerRecord> = DashMap::new();
         let processed_receipts = DashMap::new();
         let mut last_decay_ts = unix_now();
 
         if let Ok(bytes) = std::fs::read(&ledger_path) {
             if let Ok(ledger) = serde_json::from_slice::<PersistedLedger>(&bytes) {
+                for (k, v) in &ledger.balances {
+                    karma.insert(k.clone(), *v);
+                }
+                for (k, d) in ledger.devices {
+                    devices.insert(k, d);
+                }
+                // Backfill device entries for existing balances from older ledger format
                 for (k, v) in ledger.balances {
-                    karma.insert(k, v);
+                    devices
+                        .entry(k.clone())
+                        .or_insert_with(|| DeviceLedgerRecord {
+                            node_id: k,
+                            device_name: "Nodo HiveBear".into(),
+                            karma_earned: v.max(0),
+                            tokens_served: (v.max(0) as u64) * 10,
+                            last_seen_ts: last_decay_ts,
+                            ..Default::default()
+                        });
                 }
                 let cutoff = unix_now().saturating_sub(SECONDS_PER_DAY);
                 for (k, ts) in ledger.processed_receipts {
@@ -105,8 +158,9 @@ impl CoordinatorState {
                     last_decay_ts = ledger.last_decay_ts;
                 }
                 info!(
-                    "Loaded persisted Karma ledger ({} accounts) from {}",
+                    "Loaded persisted Karma ledger ({} accounts, {} devices) from {}",
                     karma.len(),
+                    devices.len(),
                     ledger_path.display()
                 );
             }
@@ -116,11 +170,46 @@ impl CoordinatorState {
             nodes: DashMap::new(),
             signals: DashMap::new(),
             karma,
+            devices,
             processed_receipts,
             pair_hourly_karma: DashMap::new(),
             last_decay_ts: AtomicU64::new(last_decay_ts),
             ledger_path,
         }
+    }
+
+    fn upsert_device_from_peer(&self, info: &PeerInfo) {
+        let id = info.node_id.to_hex();
+        let os = info.hardware.platform.os.clone();
+        let arch = info.hardware.platform.arch.clone();
+        let is_mobile = info.hardware.platform.is_mobile || os == "android" || os == "ios";
+        let cpu = info.hardware.cpu.model_name.trim();
+        let label = if is_mobile {
+            format!("Android / Móvil ({arch})")
+        } else if !cpu.is_empty() && cpu != "Unknown CPU" {
+            format!("{} PC ({})", os.to_uppercase(), cpu)
+        } else {
+            format!("{} ({})", os.to_uppercase(), arch)
+        };
+        let now = unix_now();
+        let mut rec = self
+            .devices
+            .entry(id.clone())
+            .or_insert_with(|| DeviceLedgerRecord {
+                node_id: id,
+                ..Default::default()
+            });
+        rec.device_name = label;
+        rec.os = os;
+        rec.arch = arch;
+        rec.is_mobile = is_mobile;
+        rec.last_addr = info.addr.to_string();
+        if info.serving_model_id.is_some() {
+            rec.serving_model_id = info.serving_model_id.clone();
+        }
+        rec.ram_bytes = info.available_memory_bytes;
+        rec.vram_bytes = info.available_vram_bytes;
+        rec.last_seen_ts = now;
     }
 
     fn persist_ledger(&self) {
@@ -136,6 +225,11 @@ impl CoordinatorState {
             .iter()
             .map(|e| (e.key().clone(), *e.value()))
             .collect();
+        let devices: HashMap<String, DeviceLedgerRecord> = self
+            .devices
+            .iter()
+            .map(|e| (e.key().clone(), e.value().clone()))
+            .collect();
         let cutoff = unix_now().saturating_sub(SECONDS_PER_DAY);
         let processed_receipts: HashMap<String, u64> = self
             .processed_receipts
@@ -148,6 +242,7 @@ impl CoordinatorState {
             balances,
             last_decay_ts: self.last_decay_ts.load(Ordering::Relaxed),
             processed_receipts,
+            devices,
         };
 
         let tmp_path = self.ledger_path.with_extension("json.tmp");
@@ -208,7 +303,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             interval.tick().await;
             let now = Instant::now();
             prune_state.nodes.retain(|id, entry| {
-                let active = now.duration_since(entry.last_seen) < Duration::from_secs(60);
+                let active = now.duration_since(entry.last_seen) < Duration::from_secs(150);
                 if !active {
                     info!("Pruning inactive node: {}", id);
                     prune_state.signals.remove(id);
@@ -246,6 +341,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/signals", get(poll_signals))
         .route("/matchmake", post(matchmake))
         .route("/dashboard", get(dashboard))
+        .route("/karma/devices", get(dashboard))
         .route("/karma/balance", get(get_karma_balance))
         .route("/karma/claim", post(claim_karma))
         .layer(DefaultBodyLimit::max(MAX_HTTP_BODY_BYTES))
@@ -323,6 +419,7 @@ async fn register_node(
         "Registering node {} ({}, signed={})",
         node_id, info.addr, signed
     );
+    state.upsert_device_from_peer(&info);
     state.nodes.insert(
         node_id,
         NodeEntry {
@@ -331,6 +428,7 @@ async fn register_node(
             authenticated: signed,
         },
     );
+    state.persist_ledger();
     StatusCode::OK
 }
 
@@ -348,6 +446,7 @@ async fn heartbeat_node(
         Err(code) => return code,
     };
 
+    state.upsert_device_from_peer(&info);
     if let Some(mut entry) = state.nodes.get_mut(&node_id) {
         if entry.authenticated && !signed {
             return StatusCode::FORBIDDEN;
@@ -646,7 +745,39 @@ async fn claim_karma(
         state.karma.get(&r.client_node_id).map(|v| *v).unwrap_or(0)
     };
 
-    // 9. Record receipt as processed & persist ledger atomically to disk
+    // 9. Update per-device Karma & token counters for both Worker and Client
+    {
+        let mut w_rec = state
+            .devices
+            .entry(r.worker_node_id.clone())
+            .or_insert_with(|| DeviceLedgerRecord {
+                node_id: r.worker_node_id.clone(),
+                device_name: "Nodo Worker PC".into(),
+                ..Default::default()
+            });
+        w_rec.karma_earned += points;
+        w_rec.tokens_served = w_rec.tokens_served.saturating_add(r.tokens_processed);
+        w_rec.receipts_count = w_rec.receipts_count.saturating_add(1);
+        w_rec.last_seen_ts = now;
+    }
+    {
+        let mut c_rec = state
+            .devices
+            .entry(r.client_node_id.clone())
+            .or_insert_with(|| DeviceLedgerRecord {
+                node_id: r.client_node_id.clone(),
+                device_name: "Dispositivo Móvil / Cliente P2P".into(),
+                is_mobile: true,
+                os: "android".into(),
+                ..Default::default()
+            });
+        c_rec.karma_spent += cloud_cost;
+        c_rec.tokens_consumed = c_rec.tokens_consumed.saturating_add(r.tokens_processed);
+        c_rec.receipts_count = c_rec.receipts_count.saturating_add(1);
+        c_rec.last_seen_ts = now;
+    }
+
+    // 10. Record receipt as processed & persist ledger atomically to disk
     state.processed_receipts.insert(receipt_key, now);
     state.persist_ledger();
 
@@ -683,22 +814,85 @@ async fn dashboard(State(state): State<SharedState>) -> Json<serde_json::Value> 
         let p = &entry.value().info;
         let id = p.node_id.to_hex();
         let k = state.karma.get(&id).map(|v| *v).unwrap_or(0);
+        let dev = state.devices.get(&id);
+        let tokens_served = dev.as_ref().map(|d| d.tokens_served).unwrap_or(0);
+        let tokens_consumed = dev.as_ref().map(|d| d.tokens_consumed).unwrap_or(0);
+        let device_name = dev
+            .as_ref()
+            .map(|d| d.device_name.clone())
+            .unwrap_or_else(|| p.hardware.platform.os.to_uppercase());
         total_ram += p.available_memory_bytes;
         total_vram += p.available_vram_bytes;
         peer_list.push(json!({
             "node_id": id,
+            "device_name": device_name,
+            "os": p.hardware.platform.os,
+            "is_mobile": p.hardware.platform.is_mobile || p.hardware.platform.os == "android",
             "addr": p.addr.to_string(),
+            "serving_model_id": p.serving_model_id,
             "tier": format!("{:?}", p.tier),
+            "karma_tier": KarmaTier::from_balance(k).as_str(),
             "ram_bytes": p.available_memory_bytes,
             "vram_bytes": p.available_vram_bytes,
+            "tokens_served": tokens_served,
+            "tokens_consumed": tokens_consumed,
+            "online": true,
             "karma": k
         }));
     }
 
+    // Complete per-device Karma breakdown (both currently online AND offline/mobile devices)
+    let mut device_list = Vec::new();
+    let mut total_karma_circulating: i64 = 0;
+    let mut total_tokens_served: u64 = 0;
+    for entry in state.devices.iter() {
+        let d = entry.value();
+        let k = state.karma.get(&d.node_id).map(|v| *v).unwrap_or(0);
+        let online = state.nodes.contains_key(&d.node_id);
+        total_karma_circulating += k.max(0);
+        total_tokens_served = total_tokens_served.saturating_add(d.tokens_served);
+        device_list.push((
+            k,
+            online,
+            d.tokens_consumed,
+            json!({
+                "node_id": d.node_id,
+                "device_name": if d.device_name.is_empty() { "Dispositivo HiveBear" } else { &d.device_name },
+                "os": d.os,
+                "arch": d.arch,
+                "is_mobile": d.is_mobile,
+                "addr": d.last_addr,
+                "serving_model_id": d.serving_model_id,
+                "ram_bytes": d.ram_bytes,
+                "vram_bytes": d.vram_bytes,
+                "karma": k,
+                "karma_tier": KarmaTier::from_balance(k).as_str(),
+                "karma_earned": d.karma_earned,
+                "karma_spent": d.karma_spent,
+                "tokens_served": d.tokens_served,
+                "tokens_consumed": d.tokens_consumed,
+                "receipts_count": d.receipts_count,
+                "online": online,
+                "last_seen_ts": d.last_seen_ts,
+            }),
+        ));
+    }
+    device_list.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| b.1.cmp(&a.1))
+            .then_with(|| b.2.cmp(&a.2))
+    });
+    let devices_json: Vec<_> = device_list.into_iter().map(|(_, _, _, j)| j).collect();
+
     Json(json!({
+        "version": "0.2.43",
         "total_active_nodes": total_nodes,
+        "total_known_devices": devices_json.len(),
+        "total_karma_circulating": total_karma_circulating,
+        "total_tokens_served": total_tokens_served,
         "total_network_ram_bytes": total_ram,
         "total_network_vram_bytes": total_vram,
         "nodes": peer_list,
+        "devices": devices_json,
     }))
 }

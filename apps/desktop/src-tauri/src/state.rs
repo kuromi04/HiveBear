@@ -229,6 +229,8 @@ impl AppState {
             .expect("Failed to create app directories");
 
         let mut config = Config::load_from(&paths.config_file);
+        let prev_coord = config.mesh.coordination_server.clone();
+        config.normalize();
         // Ensure config.models_dir uses the explicit valid models_dir from paths,
         // preventing fallback to read-only directories on mobile platforms
         if cfg!(target_os = "android")
@@ -236,6 +238,9 @@ impl AppState {
             || !config.models_dir.is_absolute()
         {
             config.models_dir = paths.models_dir.clone();
+        }
+        if config.mesh.coordination_server != prev_coord {
+            let _ = config.save_to(&paths.config_file);
         }
 
         let profile = hivebear_core::profile();

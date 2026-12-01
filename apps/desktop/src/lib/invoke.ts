@@ -223,6 +223,36 @@ export function getKarmaStatus(): Promise<KarmaStatus> {
   return invoke("get_karma_status", undefined, { silent: true });
 }
 
+export interface KarmaDeviceEntry {
+  node_id: string;
+  device_name: string;
+  os: string;
+  is_mobile: boolean;
+  is_self: boolean;
+  online: boolean;
+  addr: string;
+  serving_model_id: string | null;
+  ram_bytes: number;
+  vram_bytes: number;
+  karma: number;
+  karma_tier: string;
+  tokens_served: number;
+  tokens_consumed: number;
+}
+
+export interface KarmaDevicesReport {
+  self_node_id: string;
+  coordinator_url: string;
+  coordinator_reachable: boolean;
+  total_karma_circulating: number;
+  total_tokens_served: number;
+  devices: KarmaDeviceEntry[];
+}
+
+export function getKarmaDevices(): Promise<KarmaDevicesReport> {
+  return invoke("get_karma_devices", undefined, { silent: true });
+}
+
 // ── Chat Persistence ─────────────────────────────────────────────
 
 export function listConversations(): Promise<Conversation[]> {

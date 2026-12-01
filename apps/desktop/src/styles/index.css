@@ -1,24 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  /* ── Color Palette ──────────────────────────────────────────────── */
-  --color-paw-50: #fdf4f0;
-  --color-paw-100: #fbe5db;
-  --color-paw-200: #f6c8b5;
-  --color-paw-300: #f0a385;
-  --color-paw-400: #e87a54;
-  --color-paw-500: #e05c31;
-  --color-paw-600: #c94723;
-  --color-paw-700: #a63720;
-  --color-paw-800: #862f20;
-  --color-paw-900: #6e2a1e;
-  --color-surface: #111113;
-  --color-surface-raised: #1c1c1f;
-  --color-surface-overlay: #252528;
-  --color-border: #2e2e32;
-  --color-text-primary: #eeeeef;
-  --color-text-secondary: #9f9fa6;
-  --color-text-muted: #6b6b73;
+  /* ── Color Palette (Electric Blue + Deep Slate) ─────────────────── */
+  --color-paw-50: #eff6ff;
+  --color-paw-100: #dbeafe;
+  --color-paw-200: #bfdbfe;
+  --color-paw-300: #93c5fd;
+  --color-paw-400: #60a5fa;
+  --color-paw-500: #3b82f6;
+  --color-paw-600: #2563eb;
+  --color-paw-700: #1d4ed8;
+  --color-paw-800: #1e40af;
+  --color-paw-900: #1e3a8a;
+  --color-surface: #0b101b;
+  --color-surface-raised: #131b2b;
+  --color-surface-overlay: #1a2438;
+  --color-border: #25334d;
+  --color-text-primary: #eef2ff;
+  --color-text-secondary: #9aa8c7;
+  --color-text-muted: #647496;
   --color-success: #2dcc70;
   --color-warning: #f7b731;
   --color-danger: #e74c3c;

@@ -481,7 +481,7 @@ export default function Chat() {
         <ChatInput
           value={input}
           onChange={setInput}
-          onSend={() => handleSend()}
+          onSend={handleSend}
           onStop={stop}
           streaming={streaming}
           disabled={activeHandleId === null}

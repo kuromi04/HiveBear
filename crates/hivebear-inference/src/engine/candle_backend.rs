@@ -186,10 +186,7 @@ impl InferenceBackend for CandleBackend {
                     .cloned()
                     .unwrap_or_else(|| "unknown".to_string());
                 return Err(InferenceError::LoadError(format!(
-                    "This model uses the '{arch}' architecture, which is not supported by the \
-                     Candle backend (supported: llama, qwen2, phi3). Install a \
-                     Llama/Qwen2.5/Mistral/TinyLlama/Phi-3 GGUF for on-device inference, or use \
-                     HiveBear Mesh to run this model from your PC."
+                    "El modelo usa la arquitectura '{arch}', que no es compatible localmente en Android (motor Candle soporta: Llama 3.2, Qwen 2.5, SmolLM2, TinyLlama, Mistral y Phi-3). Instala uno de la pestaña 'Recomendados' o ejecútalo desde tu PC vía Mesh."
                 )));
             }
 
@@ -226,8 +223,18 @@ impl InferenceBackend for CandleBackend {
             } else {
                 // Standard full-model load path across supported architectures
                 let weights = if is_llama {
+                    // Cap context_length to 4096 so precomputed 128K RoPE tables don't exhaust mobile RAM
+                    if let Some(val) = content.metadata.get_mut("llama.context_length") {
+                        if let Ok(ctx) = val.to_u32() {
+                            if ctx > 4096 {
+                                *val = gguf_file::Value::U32(4096);
+                            }
+                        }
+                    }
                     let w = LlamaWeights::from_gguf(content, &mut file, &device).map_err(|e| {
-                        InferenceError::LoadError(format!("Failed to load Llama weights: {e}"))
+                        InferenceError::LoadError(format!(
+                            "Error al cargar pesos Llama en móvil ({e}). Usa cuantización Q4_K_M / Q8_0 (no IQ2/IQ4) o ejecuta este modelo desde tu PC vía Mesh."
+                        ))
                     })?;
                     CandleWeights::Llama(w)
                 } else if is_qwen2 {

@@ -156,7 +156,7 @@ impl MeshNode {
         let shutdown = Arc::clone(&self.shutdown);
 
         tokio::spawn(async move {
-            let mut heartbeat_interval = tokio::time::interval(Duration::from_secs(60));
+            let mut heartbeat_interval = tokio::time::interval(Duration::from_secs(30));
             let mut health_interval = tokio::time::interval(Duration::from_secs(30));
             let mut discovery_interval = tokio::time::interval(Duration::from_secs(60));
 

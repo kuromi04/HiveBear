@@ -96,7 +96,9 @@ export default function ModelCard({
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-muted">
         {tier && (
-          <Badge variant={tier.badge} title={tier.hint}>{tier.label} · ~{sizeGb.toFixed(1)} GB</Badge>
+          <Badge variant={tier.badge} title={tier.hint}>
+            {sizeGb > 0 ? `${tier.label} · ~${sizeGb.toFixed(1)} GB` : tier.label}
+          </Badge>
         )}
         {!tier && compatibility_score != null && (
           <Badge variant={compatibility_score >= 0.7 ? "success" : compatibility_score >= 0.4 ? "warning" : "danger"}>

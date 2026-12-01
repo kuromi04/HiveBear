@@ -1327,8 +1327,9 @@ async fn cmd_run(
                 println!("Goodbye!");
                 break;
             }
+            let expanded = expand_cli_attach(input);
 
-            history.push(ChatMessage::user_text(input));
+            history.push(ChatMessage::user_text(&expanded));
 
             let req = GenerateRequest {
                 messages: history.clone(),
@@ -2407,8 +2408,9 @@ async fn cmd_mesh_run(
                             println!("Goodbye!");
                             break;
                         }
+                        let expanded = expand_cli_attach(input);
 
-                        history.push(ChatMessage::user_text(input));
+                        history.push(ChatMessage::user_text(&expanded));
 
                         let session_id = uuid::Uuid::new_v4();
                         let messages_json = serde_json::to_string(&history).unwrap_or_default();
@@ -2710,8 +2712,9 @@ async fn cmd_mesh_run(
                 println!("Goodbye!");
                 break;
             }
+            let expanded = expand_cli_attach(input);
 
-            history.push(ChatMessage::user_text(input));
+            history.push(ChatMessage::user_text(&expanded));
 
             let req = GenerateRequest {
                 messages: history.clone(),
@@ -3312,5 +3315,30 @@ async fn cmd_uninstall(purge: bool, yes: bool) {
             paths.data_dir.display()
         );
         println!("Run with {} to remove everything.", "--purge".bold());
+    }
+}
+
+/// Expand `/attach <path> [optional prompt]` into a formatted attachment block for CLI chat.
+fn expand_cli_attach(input: &str) -> String {
+    let Some(rest) = input.strip_prefix("/attach ") else {
+        return input.to_string();
+    };
+    let trimmed = rest.trim();
+    let (path_str, prompt) = match trimmed.split_once(char::is_whitespace) {
+        Some((p, q)) => (p.trim(), q.trim()),
+        None => (trimmed, "Analiza o resume este archivo:"),
+    };
+    match std::fs::read(path_str) {
+        Ok(bytes) => {
+            let text = String::from_utf8_lossy(&bytes);
+            let max_chars = 60_000;
+            let body: String = text.chars().take(max_chars).collect();
+            println!("{}", format!("📎 Adjuntado: {path_str}").cyan());
+            format!("[Archivo adjunto: {path_str}]\n```\n{body}\n```\n\n{prompt}")
+        }
+        Err(e) => {
+            eprintln!("{}", format!("No se pudo leer '{path_str}': {e}").red());
+            input.to_string()
+        }
     }
 }

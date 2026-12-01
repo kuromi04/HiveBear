@@ -5,6 +5,21 @@ All notable changes to HiveBear are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.43] - 2026-11-30
+
+### Added
+- **Conteo Persistente de Karma por Dispositivo (`hivebear-coordinator`, `get_karma_devices`, `Dashboard.tsx`, `MeshStatus.tsx`)**:
+  - `hivebear-coordinator` ahora persiste metadatos por dispositivo (`DeviceLedgerRecord`: nombre/OS, móvil vs PC, modelo servido, `karma_earned`, `karma_spent`, `tokens_served`, `tokens_consumed`, `receipts_count`) en `karma_ledger.json`, registrando tanto al nodo Worker que gana Karma como al dispositivo Cliente móvil que consume tokens.
+  - Nuevo comando Tauri `get_karma_devices` y panel en vivo **📊 Karma por Dispositivo** directamente en el **Dashboard** y en **P2P Mesh**, identificando `Este equipo`, estado `● Online / ○ Historial`, tokens servidos/consumidos y puntos Karma de cada dispositivo.
+
+### Fixed
+- **Carga de Modelos Locales en Android APK (`candle_backend.rs`, `registry/mod.rs`, `huggingface.rs`, `modelTiers.ts`)**:
+  - **Filtro estricto de arquitecturas móviles en `ModelBrowser` (`modelTiers.ts` + `compute_compatibility`):** corregida regresión donde modelos incompatibles con Candle (`Qwen3`, `Gemma-3`, `GLM-4`, `Phi-4`, `HyperCLOVAX` o modelos con `params_billions == 0`) aparecían como `Ligeros / Recomendados` en Android en lugar de `🖥️ Solo PC · vía Mesh`.
+  - **Tope de memoria RoPE en Llama 3.2 (`candle_backend.rs`):** limitado `llama.context_length` a `4096` al cargar GGUF en Candle (igual que Qwen2/Phi3) para evitar picos de RAM de 128K en Android.
+  - **Exclusión de shards partidos y cuantizaciones no soportadas (`huggingface.rs`, `pick_file`):** excluidos archivos multi-parte (`-00001-of-00004.gguf`) y cuantizaciones `IQ1..IQ4` / `TQ*` / `BF16` en favor de K-quants estándar (`Q4_K_M`, `Q4_K_S`, `Q5_K_M`, `Q8_0`).
+- **Estabilidad de Heartbeat en Coordinador (`node.rs`, `hivebear-coordinator`)**:
+  - Reducido intervalo de heartbeat de `60s` a `30s` y ampliada ventana activa en el coordinador de `60s` a `150s` para evitar parpadeos de desconexión cada minuto.
+
 ## [0.2.42] - 2026-11-28
 
 ### Added
@@ -98,6 +113,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Universal AI backend for IDE extensions (OpenAI-compatible API server)
 - Comprehensive security hardening across all crates
 
+[0.2.43]: https://github.com/kuromi04/HiveBear/releases/tag/v0.2.43
 [0.2.42]: https://github.com/kuromi04/HiveBear/releases/tag/v0.2.42
 [0.2.41]: https://github.com/kuromi04/HiveBear/releases/tag/v0.2.41
 [0.2.40]: https://github.com/kuromi04/HiveBear/releases/tag/v0.2.40

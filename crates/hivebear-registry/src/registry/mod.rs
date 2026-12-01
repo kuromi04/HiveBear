@@ -573,8 +573,8 @@ impl Registry {
                 huggingface_id: entry.huggingface_id.clone(),
                 installed: installed_meta.clone(),
                 description: None,
-                tags: vec!["curated".into(), "gguf".into()],
-                downloads_count: Some(100_000),
+                tags: vec!["curated".into(), "gguf".into(), "verified".into()],
+                downloads_count: Some(5_000_000),
                 likes_count: None,
                 last_modified: None,
             };
@@ -1232,25 +1232,49 @@ fn compute_compatibility(hw: &HardwareProfile, meta: &ModelMetadata) -> f64 {
     // Candle supports Llama/Mistral/SmolLM2/TinyLlama, Qwen2/Qwen2.5/DeepSeek-Qwen, and Phi3 GGUF architectures.
     let is_mobile = hw.platform.is_mobile || hw.platform.os == "android" || hw.platform.os == "ios";
     if is_mobile {
-        // Enforce parameter limits on mobile: models with unknown size (<= 0.0) or > 3.5B
-        // should never be scored as compatible on phones/tablets due to RAM limits and Android LMK.
-        if meta.params_billions <= 0.0 || meta.params_billions > 3.5 {
+        let total_gb = hw.memory.total_bytes as f64 / 1_073_741_824.0;
+        let max_mobile_b = ((total_gb * 0.55 - 0.5) / 0.6).clamp(1.0, 8.0);
+        if meta.params_billions <= 0.0 || meta.params_billions > max_mobile_b {
             return 0.0;
         }
-        if hw.memory.available_bytes <= 4 * 1024 * 1024 * 1024 && meta.params_billions > 1.7 {
+        if hw.memory.total_bytes > 0
+            && hw.memory.total_bytes <= 4 * 1024 * 1024 * 1024
+            && meta.params_billions > 1.8
+        {
             return 0.0;
         }
 
         let id_lower = meta.id.to_lowercase();
         let name_lower = meta.name.to_lowercase();
-        // Exclude multimodal/vision/embedding repos on mobile Candle
-        if id_lower.contains("llava")
-            || id_lower.contains("-vl")
-            || id_lower.contains("vision")
-            || id_lower.contains("mmproj")
-            || id_lower.contains("embed")
-            || name_lower.contains("vision")
-            || name_lower.contains("-vl")
+        let hf_lower = meta.huggingface_id.as_deref().unwrap_or("").to_lowercase();
+        // Exclude multimodal/vision/embedding and architectures unsupported by Candle 0.8 (e.g. qwen3, gemma, glm, phi4)
+        let unsupported = [
+            "llava",
+            "-vl",
+            "vision",
+            "mmproj",
+            "embed",
+            "rerank",
+            "whisper",
+            "qwen3",
+            "qwen-3",
+            "gemma",
+            "glm",
+            "phi-4",
+            "phi4",
+            "lfm",
+            "hyperclova",
+            "nemotron",
+            "mamba",
+            "rwkv",
+            "mixtral",
+            "deepseek-v",
+            "wan2",
+            "flux",
+        ];
+        if unsupported
+            .iter()
+            .any(|pat| id_lower.contains(pat) || name_lower.contains(pat) || hf_lower.contains(pat))
         {
             return 0.0;
         }
@@ -1262,16 +1286,16 @@ fn compute_compatibility(hw: &HardwareProfile, meta: &ModelMetadata) -> f64 {
             })
             .map(|e| e.candle_compatible)
             .unwrap_or_else(|| {
-                (id_lower.contains("llama")
+                id_lower.contains("llama-3")
+                    || id_lower.contains("llama3")
                     || id_lower.contains("mistral")
-                    || id_lower.contains("qwen")
+                    || id_lower.contains("qwen2")
+                    || id_lower.contains("qwen-2")
                     || id_lower.contains("smollm")
                     || id_lower.contains("tinyllama")
                     || id_lower.contains("phi-3")
                     || id_lower.contains("phi3")
-                    || (id_lower.contains("deepseek") && id_lower.contains("qwen")))
-                    && !id_lower.contains("mixtral")
-                    && !id_lower.contains("gemma")
+                    || (id_lower.contains("deepseek") && id_lower.contains("qwen"))
             });
 
         if !is_compatible {
@@ -1330,8 +1354,10 @@ fn pick_file(
         tracing::warn!("Quantization '{quant_str}' not found, using best available");
     }
 
-    // Default: prefer Q4_K_M as a good balance, then Q5_K_M, then largest available
-    let preferred_quants = ["Q4_K_M", "Q5_K_M", "Q4_K_S", "Q5_K_S", "Q6_K", "Q8_0"];
+    // Default: prefer standard K-quants supported by both llama.cpp and Candle
+    let preferred_quants = [
+        "Q4_K_M", "Q4_K_S", "Q5_K_M", "Q5_K_S", "Q6_K", "Q8_0", "Q4_0", "Q5_0", "Q3_K_M", "Q2_K",
+    ];
     for pref in &preferred_quants {
         if let Some(file) = files
             .iter()
@@ -1341,10 +1367,21 @@ fn pick_file(
         }
     }
 
-    // Fall back to the smallest GGUF file
+    // Fall back to the smallest non-IQ / non-BF16 GGUF file if available, else smallest overall
     files
         .iter()
+        .filter(|f| {
+            let up = f.filename.to_uppercase();
+            !up.contains("IQ1_")
+                && !up.contains("IQ2_")
+                && !up.contains("IQ3_")
+                && !up.contains("IQ4_")
+                && !up.contains("TQ1_")
+                && !up.contains("TQ2_")
+                && !up.contains("BF16")
+        })
         .min_by_key(|f| f.size_bytes)
+        .or_else(|| files.iter().min_by_key(|f| f.size_bytes))
         .cloned()
         .ok_or_else(|| RegistryError::NoFilesFound("No files available".to_string()))
 }
