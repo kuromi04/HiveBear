@@ -18,6 +18,22 @@ pub struct MeshPeerSession {
 }
 use tracing::info;
 
+/// Build X-Node-Timestamp / X-Node-Signature headers (Ed25519) for coordinator relay routes.
+pub fn relay_sig_headers(
+    identity: &hivebear_mesh::NodeIdentity,
+    action: &str,
+) -> reqwest::header::HeaderMap {
+    let (ts, sig) = hivebear_mesh::karma::sign_coordinator_action(identity, action);
+    let mut h = reqwest::header::HeaderMap::new();
+    if let Ok(v) = ts.to_string().parse() {
+        h.insert("x-node-timestamp", v);
+    }
+    if let Ok(v) = sig.parse() {
+        h.insert("x-node-signature", v);
+    }
+    h
+}
+
 /// Mesh inference handler for the Desktop/Mobile Tauri application.
 ///
 /// Automatically uses any currently loaded local model in `Orchestrator`, or
@@ -417,6 +433,12 @@ impl AppState {
         let relay_coord = worker_coordinator_url.clone();
         let relay_node_id = node.local_id.to_hex();
         let relay_http = self.http_client.clone();
+        let relay_identity = Arc::new(
+            hivebear_mesh::NodeIdentity::load_or_generate(
+                &self.paths.data_dir.join("node_identity.key"),
+            )
+            .unwrap_or_else(|_| hivebear_mesh::NodeIdentity::generate()),
+        );
         let worker_transport = node.transport.clone();
         tauri::async_runtime::spawn(async move {
             let daemon = hivebear_mesh::MeshWorkerDaemon::new(handler, worker_transport)
@@ -432,7 +454,12 @@ impl AppState {
                 loop {
                     tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
                     let poll_url = format!("{base}/relay/poll?node_id={relay_node_id}");
-                    let Ok(resp) = relay_http.get(&poll_url).send().await else {
+                    let Ok(resp) = relay_http
+                        .get(&poll_url)
+                        .headers(relay_sig_headers(&relay_identity, "relay-poll"))
+                        .send()
+                        .await
+                    else {
                         continue;
                     };
                     if !resp.status().is_success() {
@@ -452,6 +479,7 @@ impl AppState {
                             continue;
                         }
                         let h = relay_handler.clone();
+                        let ident = relay_identity.clone();
                         let http = relay_http.clone();
                         let reply_url = format!("{base}/relay/reply");
                         tokio::spawn(async move {
@@ -470,6 +498,10 @@ impl AppState {
                                             Ok(tok) => {
                                                 let _ = http
                                                     .post(&reply_url)
+                                                    .headers(relay_sig_headers(
+                                                        &ident,
+                                                        "relay-reply",
+                                                    ))
                                                     .json(&serde_json::json!({
                                                         "request_id": req_id,
                                                         "text": tok,
@@ -482,6 +514,10 @@ impl AppState {
                                             Err(e) => {
                                                 let _ = http
                                                     .post(&reply_url)
+                                                    .headers(relay_sig_headers(
+                                                        &ident,
+                                                        "relay-reply",
+                                                    ))
                                                     .json(&serde_json::json!({
                                                         "request_id": req_id,
                                                         "text": "",
@@ -496,6 +532,7 @@ impl AppState {
                                     }
                                     let _ = http
                                         .post(&reply_url)
+                                        .headers(relay_sig_headers(&ident, "relay-reply"))
                                         .json(&serde_json::json!({
                                             "request_id": req_id,
                                             "text": "",
@@ -508,6 +545,7 @@ impl AppState {
                                 Err(e) => {
                                     let _ = http
                                         .post(&reply_url)
+                                        .headers(relay_sig_headers(&ident, "relay-reply"))
                                         .json(&serde_json::json!({
                                             "request_id": req_id,
                                             "text": "",

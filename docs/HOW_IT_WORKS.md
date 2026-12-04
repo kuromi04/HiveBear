@@ -57,7 +57,7 @@ Si tú estás en México y tu amigo en Ucrania, ¿cómo se conectan sin abrir pu
 
 ---
 
-## ⚖️ 5. El Sistema de Karma (`v0.2.44`): ¿Por qué compartir cómputo?
+## ⚖️ 5. El Sistema de Karma (`v0.2.45`): ¿Por qué compartir cómputo?
 
 * **Moneda de Confianza:** No cobramos dinero por usar tu hardware ni vendemos tus datos. HiveBear usa **Karma** persistido con cifrado TLS en el servidor coordinador oficial (`https://34-63-209-220.sslip.io`).
 * **Recibos Criptográficos Ed25519 Anti-Trampas:** Cada vez que tu PC procesa tokens para otro nodo, el cliente firma un recibo digital (`WorkReceipt`) con su clave privada Ed25519 (`NodeIdentity`). El coordinador verifica la firma, bloquea el *auto-farming*, aplica un tope de `500 Karma/hora` por par y acredita **`+1 Karma` por cada 10 tokens** servidos.

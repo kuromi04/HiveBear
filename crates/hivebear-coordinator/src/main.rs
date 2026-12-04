@@ -29,6 +29,8 @@ const SECONDS_PER_DAY: u64 = 86_400;
 const SECONDS_PER_WEEK: u64 = 7 * SECONDS_PER_DAY;
 const MAX_ACTIVE_NODES: usize = 2_000;
 const MAX_HTTP_BODY_BYTES: usize = 64 * 1024;
+const RELAY_TTL_SECS: u64 = 600;
+const MAX_RELAY_PENDING: usize = 512;
 
 #[derive(Parser)]
 #[command(
@@ -113,6 +115,10 @@ struct RelayJob {
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 struct RelayResultState {
+    #[serde(skip)]
+    pub worker_node_id: String,
+    #[serde(skip)]
+    pub client_node_id: String,
     pub text: String,
     pub is_done: bool,
     pub error: Option<String>,
@@ -344,6 +350,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             prune_state
                 .pair_hourly_karma
                 .retain(|_, (window_ts, _)| *window_ts >= hour_cutoff);
+
+            let relay_cutoff = now_unix.saturating_sub(RELAY_TTL_SECS);
+            prune_state
+                .relay_results
+                .retain(|_, r| r.updated_ts >= relay_cutoff);
+            prune_state.relay_jobs.retain(|_, jobs| {
+                jobs.retain(|j| j.created_ts >= relay_cutoff);
+                !jobs.is_empty()
+            });
 
             prune_state.maybe_apply_weekly_decay();
         }
@@ -935,8 +950,18 @@ struct RelayEnqueuePayload {
     temperature: Option<f32>,
 }
 
+/// Require a *valid* Ed25519 signature (unsigned requests are rejected on relay routes).
+fn require_signed(headers: &HeaderMap, node_id: &str, action: &str) -> Result<(), StatusCode> {
+    match check_node_signature(headers, node_id, action) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(StatusCode::UNAUTHORIZED),
+        Err(code) => Err(code),
+    }
+}
+
 async fn relay_enqueue(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Json(req): Json<RelayEnqueuePayload>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     if validate_ed25519_node_id(&req.worker_node_id).is_err()
@@ -944,38 +969,57 @@ async fn relay_enqueue(
     {
         return Err((StatusCode::BAD_REQUEST, "Invalid node_id".into()));
     }
-    if req.messages_json.len() > 48 * 1024 {
+    require_signed(&headers, &req.client_node_id, "relay-request")
+        .map_err(|c| (c, "Signed request required".into()))?;
+    if req.worker_node_id == req.client_node_id {
         return Err((
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "Prompt too large for relay".into(),
+            StatusCode::BAD_REQUEST,
+            "worker and client must differ".into(),
         ));
     }
-    static RELAY_SEQ: AtomicU64 = AtomicU64::new(1);
+    if req.messages_json.len() > 48 * 1024 || req.model_id.len() > 256 {
+        return Err((
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Payload too large for relay".into(),
+        ));
+    }
+    if state.relay_results.len() >= MAX_RELAY_PENDING {
+        return Err((
+            StatusCode::TOO_MANY_REQUESTS,
+            "Relay is busy, retry shortly".into(),
+        ));
+    }
+    let request_id = uuid::Uuid::new_v4().to_string();
     let now = unix_now();
-    let seq = RELAY_SEQ.fetch_add(1, Ordering::Relaxed);
-    let request_id = format!("relay-{now}-{seq}");
     let job = RelayJob {
         request_id: request_id.clone(),
         worker_node_id: req.worker_node_id.clone(),
-        client_node_id: req.client_node_id,
+        client_node_id: req.client_node_id.clone(),
         model_id: req.model_id,
         messages_json: req.messages_json,
         max_tokens: req.max_tokens.unwrap_or(1024).clamp(1, 2048),
-        temperature: req.temperature.unwrap_or(0.7),
+        temperature: req.temperature.unwrap_or(0.7).clamp(0.0, 2.0),
         created_ts: now,
     };
 
-    let mut q = state.relay_jobs.entry(req.worker_node_id).or_default();
-    if q.len() >= 16 {
-        return Err((
-            StatusCode::TOO_MANY_REQUESTS,
-            "Worker relay queue full".into(),
-        ));
+    {
+        let mut q = state
+            .relay_jobs
+            .entry(req.worker_node_id.clone())
+            .or_default();
+        if q.len() >= 16 {
+            return Err((
+                StatusCode::TOO_MANY_REQUESTS,
+                "Worker relay queue full".into(),
+            ));
+        }
+        q.push(job);
     }
-    q.push(job);
     state.relay_results.insert(
         request_id.clone(),
         RelayResultState {
+            worker_node_id: req.worker_node_id,
+            client_node_id: req.client_node_id,
             text: String::new(),
             is_done: false,
             error: None,
@@ -992,13 +1036,17 @@ struct RelayPollQuery {
 
 async fn relay_poll(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Query(q): Query<RelayPollQuery>,
-) -> Json<Vec<RelayJob>> {
-    if let Some((_, jobs)) = state.relay_jobs.remove(&q.node_id) {
-        Json(jobs)
-    } else {
-        Json(Vec::new())
-    }
+) -> Result<Json<Vec<RelayJob>>, StatusCode> {
+    require_signed(&headers, &q.node_id, "relay-poll")?;
+    Ok(Json(
+        state
+            .relay_jobs
+            .remove(&q.node_id)
+            .map(|(_, jobs)| jobs)
+            .unwrap_or_default(),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -1011,14 +1059,27 @@ struct RelayReplyPayload {
 
 async fn relay_reply(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Json(rep): Json<RelayReplyPayload>,
 ) -> StatusCode {
-    let mut entry = state.relay_results.entry(rep.request_id).or_default();
-    if !rep.text.is_empty() {
+    if rep.text.len() > 16 * 1024 {
+        return StatusCode::PAYLOAD_TOO_LARGE;
+    }
+    let Some(mut entry) = state.relay_results.get_mut(&rep.request_id) else {
+        return StatusCode::NOT_FOUND;
+    };
+    // Only the worker the job was assigned to may answer it.
+    if let Err(code) = require_signed(&headers, &entry.worker_node_id, "relay-reply") {
+        return code;
+    }
+    if entry.is_done {
+        return StatusCode::CONFLICT;
+    }
+    if !rep.text.is_empty() && entry.text.len() < 256 * 1024 {
         entry.text.push_str(&rep.text);
     }
     if rep.error.is_some() {
-        entry.error = rep.error;
+        entry.error = rep.error.map(|e| e.chars().take(300).collect());
     }
     entry.is_done = rep.is_done;
     entry.updated_ts = unix_now();
@@ -1032,16 +1093,13 @@ struct RelayResultQuery {
 
 async fn relay_result(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Query(q): Query<RelayResultQuery>,
-) -> Json<RelayResultState> {
-    if let Some(r) = state.relay_results.get(&q.request_id) {
-        Json(r.value().clone())
-    } else {
-        Json(RelayResultState {
-            text: String::new(),
-            is_done: true,
-            error: Some("Relay request not found or expired".into()),
-            updated_ts: unix_now(),
-        })
-    }
+) -> Result<Json<RelayResultState>, StatusCode> {
+    let Some(r) = state.relay_results.get(&q.request_id) else {
+        return Err(StatusCode::NOT_FOUND);
+    };
+    // Only the requesting client may read the answer.
+    require_signed(&headers, &r.client_node_id, "relay-result")?;
+    Ok(Json(r.value().clone()))
 }

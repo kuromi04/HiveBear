@@ -192,6 +192,7 @@ async fn stream_mesh_relay_chat(
     let enqueue_resp = state
         .http_client
         .post(format!("{base}/relay/request"))
+        .headers(crate::state::relay_sig_headers(&identity, "relay-request"))
         .json(&serde_json::json!({
             "worker_node_id": worker_node_id,
             "client_node_id": client_id,
@@ -227,10 +228,17 @@ async fn stream_mesh_relay_chat(
         let res_resp = match state
             .http_client
             .get(format!("{base}/relay/result?request_id={req_id}"))
+            .headers(crate::state::relay_sig_headers(&identity, "relay-result"))
             .send()
             .await
         {
             Ok(r) if r.status().is_success() => r,
+            Ok(r) if r.status().as_u16() == 401 || r.status().as_u16() == 403 => {
+                let _ = window.emit("chat-done", ());
+                return Err(
+                    "El relay rechazó la firma de este dispositivo (reloj desincronizado?)".into(),
+                );
+            }
             _ => continue,
         };
         let Ok(data) = res_resp.json::<serde_json::Value>().await else {
