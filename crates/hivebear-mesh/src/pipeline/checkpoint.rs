@@ -12,8 +12,9 @@ use crate::transport::protocol::TensorDtype;
 /// When a peer drops mid-inference, the system can replay from the last
 /// checkpoint rather than restarting from token 0.
 pub struct CheckpointStore {
-    /// session_id -> (token_position -> checkpoint)
-    checkpoints: Mutex<HashMap<Uuid, HashMap<u32, ActivationCheckpoint>>>,
+    /// session_id -> ((token_position, source_layer) -> checkpoint)
+    /// A token can have several activation boundaries, one per pipeline stage.
+    checkpoints: Mutex<HashMap<Uuid, HashMap<(u32, u32), ActivationCheckpoint>>>,
     /// Maximum checkpoints to keep per session (older ones are evicted).
     max_per_session: usize,
 }
@@ -60,18 +61,19 @@ impl CheckpointStore {
         let mut store = self.checkpoints.lock().unwrap_or_else(|e| e.into_inner());
         let session_map = store.entry(session_id).or_default();
 
-        // Evict oldest if at capacity
-        if session_map.len() >= self.max_per_session {
+        // Replacing the same boundary must not evict another checkpoint.
+        let key = (token_position, source_layer);
+        if !session_map.contains_key(&key) && session_map.len() >= self.max_per_session {
             if let Some(oldest_pos) = session_map
                 .iter()
                 .min_by_key(|(_, cp)| cp.timestamp)
-                .map(|(pos, _)| *pos)
+                .map(|(key, _)| *key)
             {
                 session_map.remove(&oldest_pos);
             }
         }
 
-        session_map.insert(token_position, checkpoint);
+        session_map.insert(key, checkpoint);
     }
 
     /// Get the most recent checkpoint for a session.
@@ -80,7 +82,7 @@ impl CheckpointStore {
         store.get(session_id).and_then(|session_map| {
             session_map
                 .values()
-                .max_by_key(|cp| cp.token_position)
+                .max_by_key(|cp| (cp.token_position, cp.source_layer))
                 .cloned()
         })
     }
@@ -90,7 +92,43 @@ impl CheckpointStore {
         let store = self.checkpoints.lock().unwrap_or_else(|e| e.into_inner());
         store
             .get(session_id)
-            .and_then(|session_map| session_map.get(&token_position).cloned())
+            .and_then(|session_map| {
+                session_map
+                    .iter()
+                    .filter(|((position, _), _)| *position == token_position)
+                    .max_by_key(|(_, cp)| cp.source_layer)
+                    .map(|(_, cp)| cp.clone())
+            })
+    }
+
+    /// Get a checkpoint for an exact pipeline boundary.
+    pub fn get_at_layer(
+        &self,
+        session_id: &Uuid,
+        token_position: u32,
+        source_layer: u32,
+    ) -> Option<ActivationCheckpoint> {
+        let store = self.checkpoints.lock().unwrap_or_else(|e| e.into_inner());
+        store
+            .get(session_id)
+            .and_then(|session_map| session_map.get(&(token_position, source_layer)).cloned())
+    }
+
+    /// Get the newest checkpoint at or before a token position for one layer boundary.
+    pub fn latest_at_layer(
+        &self,
+        session_id: &Uuid,
+        max_token_position: u32,
+        source_layer: u32,
+    ) -> Option<ActivationCheckpoint> {
+        let store = self.checkpoints.lock().unwrap_or_else(|e| e.into_inner());
+        store.get(session_id).and_then(|session_map| {
+            session_map
+                .values()
+                .filter(|cp| cp.source_layer == source_layer && cp.token_position <= max_token_position)
+                .max_by_key(|cp| cp.token_position)
+                .cloned()
+        })
     }
 
     /// Remove all checkpoints for a session (on teardown).
@@ -135,6 +173,18 @@ mod tests {
         let latest = store.latest(&session).unwrap();
         assert_eq!(latest.token_position, 1);
         assert_eq!(latest.activation_data.as_ref(), &[4, 5, 6]);
+    }
+
+    #[test]
+    fn test_same_token_keeps_distinct_layer_boundaries() {
+        let store = CheckpointStore::new(10);
+        let session = Uuid::new_v4();
+        store.save(session, 10, Bytes::from(vec![1, 2]), vec![1], TensorDtype::F16, 0);
+        store.save(session, 10, Bytes::from(vec![3, 4]), vec![1], TensorDtype::F16, 12);
+
+        assert_eq!(store.get_at_layer(&session, 10, 0).unwrap().activation_data.as_ref(), &[1, 2]);
+        assert_eq!(store.get_at_layer(&session, 10, 12).unwrap().activation_data.as_ref(), &[3, 4]);
+        assert_eq!(store.latest_at_layer(&session, 10, 0).unwrap().source_layer, 0);
     }
 
     #[test]
