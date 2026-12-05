@@ -2,12 +2,13 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use tokio::sync::mpsc;
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 use uuid::Uuid;
 
 use crate::error::{MeshError, Result};
 use crate::peer::NodeId;
 use crate::pipeline::checkpoint::CheckpointStore;
+use crate::pipeline::recovery::{PipelineRecoveryCoordinator, RecoveryPlan};
 use crate::protocol::MeshPipelineHandler;
 use crate::scheduler::plan::InferencePlan;
 use crate::transport::protocol::MeshMessage;
@@ -36,6 +37,10 @@ pub struct PipelineInitiator {
     verifier: Option<Arc<TrustVerifier>>,
     /// Optional reputation manager for recording verification results.
     reputation: Option<Arc<tokio::sync::Mutex<ReputationManager>>>,
+    /// Optional automatic failover coordinator for mid-inference node drops.
+    recovery: Option<Arc<PipelineRecoveryCoordinator>>,
+    /// Model source string reused when reassigning layers during failover.
+    model_source: Option<String>,
 }
 
 impl PipelineInitiator {
@@ -47,6 +52,8 @@ impl PipelineInitiator {
             checkpoints: Arc::new(CheckpointStore::new(20)),
             verifier: None,
             reputation: None,
+            recovery: None,
+            model_source: None,
         }
     }
 
@@ -79,12 +86,147 @@ impl PipelineInitiator {
             checkpoints,
             verifier: None,
             reputation: None,
+            recovery: None,
+            model_source: None,
         }
+    }
+
+    /// Attach automatic failover recovery to this initiator.
+    ///
+    /// Reuses the coordinator's shared `CheckpointStore` so checkpoints saved
+    /// during generation are immediately available for node recovery.
+    pub fn with_recovery(
+        mut self,
+        recovery: Arc<PipelineRecoveryCoordinator>,
+        model_source: impl Into<String>,
+    ) -> Self {
+        self.checkpoints = Arc::clone(recovery.checkpoints());
+        self.recovery = Some(recovery);
+        self.model_source = Some(model_source.into());
+        self
     }
 
     /// Get a reference to the checkpoint store.
     pub fn checkpoints(&self) -> &Arc<CheckpointStore> {
         &self.checkpoints
+    }
+
+    /// Reassign layers from a failed peer to a healthy standby peer, update
+    /// the upstream peer's routing if needed, wait for acks, and replay the
+    /// latest checkpoint to resume inference.
+    async fn apply_recovery(
+        &self,
+        active_plan: &mut InferencePlan,
+        failed_peer: &NodeId,
+        current_token_position: u32,
+    ) -> Result<RecoveryPlan> {
+        let recovery = self.recovery.as_ref().ok_or_else(|| {
+            MeshError::Pipeline(format!(
+                "Peer {failed_peer} failed and automatic recovery is not configured"
+            ))
+        })?;
+        let model_source = self.model_source.as_deref().unwrap_or_default();
+        let recovery_plan =
+            recovery.plan_recovery(active_plan, failed_peer, current_token_position)?;
+
+        let stage_idx = recovery_plan.stage_index;
+        let next_peer = recovery_plan
+            .updated_plan
+            .assignments
+            .get(stage_idx + 1)
+            .map(|a| a.peer_id.clone());
+
+        // 1. Assign the failed stage's layers to the replacement peer.
+        let assign_replacement = MeshMessage::AssignLayers {
+            session_id: active_plan.session_id,
+            model_id: active_plan.model_id.clone(),
+            layer_range: recovery_plan.reassigned_layers.clone(),
+            total_layers: active_plan.total_layers,
+            model_source: model_source.to_string(),
+            next_peer,
+            initiator_peer: self.local_id.clone(),
+        };
+        self.transport
+            .send(&recovery_plan.replacement_peer, assign_replacement)
+            .await?;
+
+        let mut expected_acks = 1usize;
+
+        // 2. If there is an upstream peer, update its `next_peer` to point to the replacement.
+        if stage_idx > 0 {
+            let upstream = &recovery_plan.updated_plan.assignments[stage_idx - 1];
+            let update_upstream = MeshMessage::AssignLayers {
+                session_id: active_plan.session_id,
+                model_id: active_plan.model_id.clone(),
+                layer_range: upstream.layer_range.clone(),
+                total_layers: active_plan.total_layers,
+                model_source: model_source.to_string(),
+                next_peer: Some(recovery_plan.replacement_peer.clone()),
+                initiator_peer: self.local_id.clone(),
+            };
+            self.transport
+                .send(&upstream.peer_id, update_upstream)
+                .await?;
+            expected_acks += 1;
+        }
+
+        // 3. Wait for reconfigured peers to acknowledge readiness.
+        let mut acks_received = 0usize;
+        while acks_received < expected_acks {
+            let (peer_id, msg) = self.transport.recv().await?;
+            match msg {
+                MeshMessage::AssignLayersAck {
+                    session_id,
+                    ready,
+                    error,
+                } if session_id == active_plan.session_id => {
+                    if ready {
+                        debug!("Recovery peer {peer_id} ready");
+                        acks_received += 1;
+                    } else {
+                        let err_msg = error.unwrap_or_else(|| "unknown".into());
+                        return Err(MeshError::Pipeline(format!(
+                            "Recovery peer {peer_id} failed to initialize: {err_msg}"
+                        )));
+                    }
+                }
+                MeshMessage::Error {
+                    session_id,
+                    message,
+                } if session_id == Some(active_plan.session_id) => {
+                    return Err(MeshError::Pipeline(format!(
+                        "Recovery peer {peer_id} error: {message}"
+                    )));
+                }
+                _ => {
+                    debug!("Ignoring unrelated message from {peer_id} during recovery");
+                }
+            }
+        }
+
+        // 4. Replay the checkpoint activation tensor to resume inference.
+        let cp = &recovery_plan.resume_checkpoint;
+        let resume_msg = MeshMessage::ActivationTensor {
+            session_id: active_plan.session_id,
+            token_position: cp.token_position,
+            data: cp.activation_data.clone(),
+            shape: cp.shape.clone(),
+            dtype: cp.dtype,
+        };
+        self.transport
+            .send(&recovery_plan.resume_target_peer, resume_msg)
+            .await?;
+
+        *active_plan = recovery_plan.updated_plan.clone();
+        info!(
+            "Recovered session {}: replaced {} with {} and resumed at token {}",
+            active_plan.session_id,
+            recovery_plan.failed_peer,
+            recovery_plan.replacement_peer,
+            cp.token_position
+        );
+
+        Ok(recovery_plan)
     }
 
     /// Set up the pipeline by assigning layers to all workers.
@@ -169,9 +311,10 @@ impl PipelineInitiator {
     ) -> mpsc::Receiver<Result<Token>> {
         let (tx, rx) = mpsc::channel(32);
         let session_id = self.plan.session_id;
+        let mut active_plan = self.plan.clone();
 
         // Determine the first worker in the pipeline.
-        let first_worker = match self.plan.assignments.first() {
+        let mut first_worker = match active_plan.assignments.first() {
             Some(a) => a.peer_id.clone(),
             None => {
                 let tx = tx.clone();
@@ -214,23 +357,73 @@ impl PipelineInitiator {
             // The dtype MUST come from what the engine actually produced
             // (`activation.2`); hardcoding it mislabels the tensor and the receiving
             // stage then decodes it at the wrong element width.
+            let initial_dtype = crate::transport::protocol::TensorDtype::from_u8(activation.2)
+                .unwrap_or(crate::transport::protocol::TensorDtype::F32);
+
+            // Save initial checkpoint at token 0 so early failures can still recover.
+            self.checkpoints.save(
+                session_id,
+                0,
+                Bytes::from(activation.0.clone()),
+                activation.1.clone(),
+                initial_dtype,
+                0,
+            );
+
             let msg = MeshMessage::ActivationTensor {
                 session_id,
                 token_position: 0,
                 data: Bytes::from(activation.0.clone()),
                 shape: activation.1.clone(),
-                dtype: crate::transport::protocol::TensorDtype::from_u8(activation.2)
-                    .unwrap_or(crate::transport::protocol::TensorDtype::F32),
+                dtype: initial_dtype,
             };
             if let Err(e) = self.transport.send(&first_worker, msg).await {
-                let _ = tx.send(Err(e)).await;
-                return;
+                if self.recovery.is_some() {
+                    warn!("Initial send to {first_worker} failed ({e}); attempting recovery");
+                    match self
+                        .apply_recovery(&mut active_plan, &first_worker, 0)
+                        .await
+                    {
+                        Ok(rec) => {
+                            first_worker = rec.updated_plan.assignments[0].peer_id.clone();
+                        }
+                        Err(rec_err) => {
+                            let _ = tx.send(Err(rec_err)).await;
+                            return;
+                        }
+                    }
+                } else {
+                    let _ = tx.send(Err(e)).await;
+                    return;
+                }
             }
 
             // ------------------------------------------------------------------
             // Phase 2: Auto-regressive generation loop
             // ------------------------------------------------------------------
             for position in 0..max_tokens {
+                // Proactive health check: if a peer was marked dead between tokens,
+                // fail over before waiting indefinitely for logits.
+                if let Some(ref recovery) = self.recovery {
+                    if let Some(dead_peer) = recovery.detect_failed_peer(&active_plan) {
+                        warn!(
+                            "Health monitor detected dead peer {dead_peer} at token {position}; recovering"
+                        );
+                        match self
+                            .apply_recovery(&mut active_plan, &dead_peer, position)
+                            .await
+                        {
+                            Ok(rec) => {
+                                first_worker = rec.updated_plan.assignments[0].peer_id.clone();
+                            }
+                            Err(rec_err) => {
+                                let _ = tx.send(Err(rec_err)).await;
+                                return;
+                            }
+                        }
+                    }
+                }
+
                 // Wait for logits from the final pipeline worker.
                 let logits_data = loop {
                     match self.transport.recv().await {
@@ -244,10 +437,40 @@ impl PipelineInitiator {
                         )) if sid == session_id => {
                             break data;
                         }
-                        Ok((_, MeshMessage::Error { message, .. })) => {
+                        Ok((peer_id, MeshMessage::Error { message, .. })) => {
+                            if self.recovery.is_some()
+                                && active_plan.assignment_for(&peer_id).is_some()
+                            {
+                                warn!(
+                                    "Peer {peer_id} reported error ({message}) at token {position}; attempting failover"
+                                );
+                                match self
+                                    .apply_recovery(&mut active_plan, &peer_id, position)
+                                    .await
+                                {
+                                    Ok(rec) => {
+                                        first_worker =
+                                            rec.updated_plan.assignments[0].peer_id.clone();
+                                        continue;
+                                    }
+                                    Err(rec_err) => {
+                                        let _ = tx.send(Err(rec_err)).await;
+                                        for a in &active_plan.assignments {
+                                            let _ = self
+                                                .transport
+                                                .send(
+                                                    &a.peer_id,
+                                                    MeshMessage::ReleaseSession { session_id },
+                                                )
+                                                .await;
+                                        }
+                                        return;
+                                    }
+                                }
+                            }
                             let _ = tx.send(Err(MeshError::Pipeline(message))).await;
                             // Teardown on error.
-                            for a in &self.plan.assignments {
+                            for a in &active_plan.assignments {
                                 let _ = self
                                     .transport
                                     .send(&a.peer_id, MeshMessage::ReleaseSession { session_id })
@@ -256,6 +479,27 @@ impl PipelineInitiator {
                             return;
                         }
                         Err(e) => {
+                            if let Some(ref recovery) = self.recovery {
+                                if let Some(dead_peer) = recovery.detect_failed_peer(&active_plan) {
+                                    warn!(
+                                        "Transport error ({e}) with dead peer {dead_peer}; attempting failover"
+                                    );
+                                    match self
+                                        .apply_recovery(&mut active_plan, &dead_peer, position)
+                                        .await
+                                    {
+                                        Ok(rec) => {
+                                            first_worker =
+                                                rec.updated_plan.assignments[0].peer_id.clone();
+                                            continue;
+                                        }
+                                        Err(rec_err) => {
+                                            let _ = tx.send(Err(rec_err)).await;
+                                            return;
+                                        }
+                                    }
+                                }
+                            }
                             let _ = tx.send(Err(e)).await;
                             return;
                         }
@@ -357,16 +601,35 @@ impl PipelineInitiator {
                     dtype: activation_dtype,
                 };
                 if let Err(e) = self.transport.send(&first_worker, msg).await {
-                    let _ = tx.send(Err(e)).await;
-                    break;
+                    if self.recovery.is_some() {
+                        warn!(
+                            "Send to {first_worker} failed at token {} ({e}); attempting recovery",
+                            position + 1
+                        );
+                        match self
+                            .apply_recovery(&mut active_plan, &first_worker, position + 1)
+                            .await
+                        {
+                            Ok(rec) => {
+                                first_worker = rec.updated_plan.assignments[0].peer_id.clone();
+                            }
+                            Err(rec_err) => {
+                                let _ = tx.send(Err(rec_err)).await;
+                                break;
+                            }
+                        }
+                    } else {
+                        let _ = tx.send(Err(e)).await;
+                        break;
+                    }
                 }
             }
 
             // Clean up checkpoints for this session.
             self.checkpoints.clear_session(&session_id);
 
-            // Teardown: release session on all workers.
-            for assignment in &self.plan.assignments {
+            // Teardown: release session on all active workers.
+            for assignment in &active_plan.assignments {
                 let _ = self
                     .transport
                     .send(
@@ -497,5 +760,238 @@ impl PipelineInitiator {
         });
 
         rx
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::VecDeque;
+    use std::net::SocketAddr;
+    use std::sync::Mutex;
+
+    use async_trait::async_trait;
+
+    use crate::pipeline::health::PeerHealthMonitor;
+    use crate::scheduler::plan::LayerAssignment;
+    use crate::transport::protocol::TensorDtype;
+
+    struct ScriptedTransport {
+        sent: Mutex<Vec<(NodeId, MeshMessage)>>,
+        incoming: Mutex<VecDeque<(NodeId, MeshMessage)>>,
+    }
+
+    impl ScriptedTransport {
+        fn new(incoming: Vec<(NodeId, MeshMessage)>) -> Self {
+            Self {
+                sent: Mutex::new(Vec::new()),
+                incoming: Mutex::new(VecDeque::from(incoming)),
+            }
+        }
+
+        fn sent_messages(&self) -> Vec<(NodeId, MeshMessage)> {
+            self.sent.lock().unwrap().clone()
+        }
+    }
+
+    #[async_trait]
+    impl MeshTransport for ScriptedTransport {
+        async fn send(&self, peer: &NodeId, msg: MeshMessage) -> Result<()> {
+            self.sent.lock().unwrap().push((peer.clone(), msg));
+            Ok(())
+        }
+
+        async fn recv(&self) -> Result<(NodeId, MeshMessage)> {
+            self.incoming
+                .lock()
+                .unwrap()
+                .pop_front()
+                .ok_or_else(|| MeshError::Transport("scripted queue empty".into()))
+        }
+
+        async fn connect(&self, _addr: SocketAddr) -> Result<NodeId> {
+            Err(MeshError::Transport("unused".into()))
+        }
+
+        async fn disconnect(&self, _peer: &NodeId) -> Result<()> {
+            Ok(())
+        }
+
+        async fn listen(&self, _addr: SocketAddr) -> Result<()> {
+            Ok(())
+        }
+
+        fn is_connected(&self, _peer: &NodeId) -> bool {
+            true
+        }
+
+        fn peer_count(&self) -> usize {
+            2
+        }
+    }
+
+    struct DummyPipelineHandler;
+
+    #[async_trait]
+    impl MeshPipelineHandler for DummyPipelineHandler {
+        async fn load_layers(
+            &self,
+            _model_id: &str,
+            _layer_range: std::ops::Range<u32>,
+            _total_layers: u32,
+        ) -> std::result::Result<(), String> {
+            Ok(())
+        }
+
+        async fn forward_layers(
+            &self,
+            _data: Vec<u8>,
+            _shape: Vec<usize>,
+            dtype: u8,
+            _token_pos: usize,
+        ) -> std::result::Result<(Vec<u8>, Vec<usize>, u8), String> {
+            if dtype == 255 {
+                // Sample marker -> return token id 42 + "ok"
+                let mut out = 42u32.to_le_bytes().to_vec();
+                out.extend_from_slice(b"ok");
+                Ok((out, vec![1], 0))
+            } else {
+                // Embedding marker -> return small F16 activation tensor
+                Ok((vec![1, 2, 3, 4], vec![1, 2], TensorDtype::F16.to_u8()))
+            }
+        }
+
+        async fn unload_layers(&self) -> std::result::Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn test_stream_tokens_recovers_from_worker_failure_and_resumes() {
+        let (local_id, _) = NodeId::generate();
+        let (peer_a, _) = NodeId::generate();
+        let (peer_b, _) = NodeId::generate();
+        let (standby, _) = NodeId::generate();
+        let session_id = Uuid::new_v4();
+
+        let plan = InferencePlan {
+            session_id,
+            model_id: "test-model".into(),
+            total_layers: 24,
+            assignments: vec![
+                LayerAssignment {
+                    peer_id: peer_a.clone(),
+                    layer_range: 0..12,
+                    estimated_compute_ms: 10.0,
+                    estimated_transfer_ms: 2.0,
+                },
+                LayerAssignment {
+                    peer_id: peer_b.clone(),
+                    layer_range: 12..24,
+                    estimated_compute_ms: 10.0,
+                    estimated_transfer_ms: 2.0,
+                },
+            ],
+            estimated_latency_ms: 24.0,
+            estimated_throughput_tok_s: 20.0,
+        };
+
+        // Scripted sequence:
+        // 1. peer_b reports an error mid-inference
+        // 2. standby and peer_a ack the reassigned layers
+        // 3. standby returns logits after checkpoint replay
+        let transport = Arc::new(ScriptedTransport::new(vec![
+            (
+                peer_b.clone(),
+                MeshMessage::Error {
+                    session_id: Some(session_id),
+                    message: "worker crashed".into(),
+                },
+            ),
+            (
+                standby.clone(),
+                MeshMessage::AssignLayersAck {
+                    session_id,
+                    ready: true,
+                    error: None,
+                },
+            ),
+            (
+                peer_a.clone(),
+                MeshMessage::AssignLayersAck {
+                    session_id,
+                    ready: true,
+                    error: None,
+                },
+            ),
+            (
+                standby.clone(),
+                MeshMessage::Logits {
+                    session_id,
+                    token_position: 0,
+                    data: Bytes::from_static(&[0, 0, 128, 63]),
+                    vocab_size: 1,
+                },
+            ),
+        ]));
+
+        let health = Arc::new(PeerHealthMonitor::with_threshold(1));
+        health.track_peer(&peer_a);
+        health.track_peer(&peer_b);
+        let checkpoints = Arc::new(CheckpointStore::new(10));
+        let recovery = Arc::new(PipelineRecoveryCoordinator::new(
+            health,
+            checkpoints,
+            vec![standby.clone()],
+        ));
+
+        let initiator = Arc::new(
+            PipelineInitiator::new(transport.clone(), plan, local_id)
+                .with_recovery(recovery, "hf://test-model"),
+        );
+
+        let mut rx =
+            initiator.stream_tokens(vec![1, 2, 3], 1, 0.7, 0.9, Arc::new(DummyPipelineHandler));
+
+        let token = rx
+            .recv()
+            .await
+            .expect("expected token")
+            .expect("recovery should succeed");
+        assert_eq!(token.id, 42);
+        assert_eq!(token.text, "ok");
+
+        // Verify standby received AssignLayers(12..24) and peer_a was updated to point to standby.
+        let sent = transport.sent_messages();
+        let standby_assigned = sent.iter().any(|(peer, msg)| {
+            peer == &standby
+                && matches!(
+                    msg,
+                    MeshMessage::AssignLayers {
+                        layer_range,
+                        next_peer: None,
+                        ..
+                    } if *layer_range == (12..24)
+                )
+        });
+        let upstream_updated = sent.iter().any(|(peer, msg)| {
+            peer == &peer_a
+                && matches!(
+                    msg,
+                    MeshMessage::AssignLayers {
+                        layer_range,
+                        next_peer: Some(next),
+                        ..
+                    } if *layer_range == (0..12) && next == &standby
+                )
+        });
+        assert!(
+            standby_assigned,
+            "standby peer must receive reassigned layers 12..24"
+        );
+        assert!(
+            upstream_updated,
+            "upstream peer_a must be rewired to standby"
+        );
     }
 }

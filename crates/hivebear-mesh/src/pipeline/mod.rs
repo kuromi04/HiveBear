@@ -2,6 +2,7 @@ pub mod checkpoint;
 pub mod daemon;
 pub mod health;
 pub mod initiator;
+pub mod recovery;
 pub mod worker;
 
 use crate::scheduler::plan::InferencePlan;
