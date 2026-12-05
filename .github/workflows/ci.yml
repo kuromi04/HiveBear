@@ -30,6 +30,18 @@ jobs:
         with:
           components: clippy
 
+      - name: Verify release version consistency
+        shell: bash
+        run: |
+          WORKSPACE_VERSION=$(sed -n '/^\[workspace.package\]/,/^\[/p' Cargo.toml | sed -n 's/^version = "\([^"]*\)".*/\1/p' | head -n1)
+          DESKTOP_VERSION=$(node -p "require('./apps/desktop/package.json').version")
+          LOCK_VERSION=$(node -p "require('./apps/desktop/package-lock.json').packages[''].version")
+          TAURI_VERSION=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          test "$WORKSPACE_VERSION" = "$DESKTOP_VERSION"
+          test "$WORKSPACE_VERSION" = "$LOCK_VERSION"
+          test "$WORKSPACE_VERSION" = "$TAURI_VERSION"
+          echo "All release versions match: $WORKSPACE_VERSION"
+
       - name: Cache cargo
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
