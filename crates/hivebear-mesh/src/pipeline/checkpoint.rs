@@ -11,10 +11,13 @@ use crate::transport::protocol::TensorDtype;
 ///
 /// When a peer drops mid-inference, the system can replay from the last
 /// checkpoint rather than restarting from token 0.
+type SessionCheckpoints = HashMap<(u32, u32), ActivationCheckpoint>;
+type CheckpointIndex = HashMap<Uuid, SessionCheckpoints>;
+
 pub struct CheckpointStore {
     /// session_id -> ((token_position, source_layer) -> checkpoint)
     /// A token can have several activation boundaries, one per pipeline stage.
-    checkpoints: Mutex<HashMap<Uuid, HashMap<(u32, u32), ActivationCheckpoint>>>,
+    checkpoints: Mutex<CheckpointIndex>,
     /// Maximum checkpoints to keep per session (older ones are evicted).
     max_per_session: usize,
 }
@@ -125,7 +128,9 @@ impl CheckpointStore {
         store.get(session_id).and_then(|session_map| {
             session_map
                 .values()
-                .filter(|cp| cp.source_layer == source_layer && cp.token_position <= max_token_position)
+                .filter(|cp| {
+                    cp.source_layer == source_layer && cp.token_position <= max_token_position
+                })
                 .max_by_key(|cp| cp.token_position)
                 .cloned()
         })
@@ -179,11 +184,39 @@ mod tests {
     fn test_same_token_keeps_distinct_layer_boundaries() {
         let store = CheckpointStore::new(10);
         let session = Uuid::new_v4();
-        store.save(session, 10, Bytes::from(vec![1, 2]), vec![1], TensorDtype::F16, 0);
-        store.save(session, 10, Bytes::from(vec![3, 4]), vec![1], TensorDtype::F16, 12);
+        store.save(
+            session,
+            10,
+            Bytes::from(vec![1, 2]),
+            vec![1],
+            TensorDtype::F16,
+            0,
+        );
+        store.save(
+            session,
+            10,
+            Bytes::from(vec![3, 4]),
+            vec![1],
+            TensorDtype::F16,
+            12,
+        );
 
-        assert_eq!(store.get_at_layer(&session, 10, 0).unwrap().activation_data.as_ref(), &[1, 2]);
-        assert_eq!(store.get_at_layer(&session, 10, 12).unwrap().activation_data.as_ref(), &[3, 4]);
+        assert_eq!(
+            store
+                .get_at_layer(&session, 10, 0)
+                .unwrap()
+                .activation_data
+                .as_ref(),
+            &[1, 2]
+        );
+        assert_eq!(
+            store
+                .get_at_layer(&session, 10, 12)
+                .unwrap()
+                .activation_data
+                .as_ref(),
+            &[3, 4]
+        );
         assert_eq!(store.latest_at_layer(&session, 10, 0).unwrap().source_layer, 0);
     }
 
