@@ -204,7 +204,7 @@ jobs:
           export VERSION
           node -e "
             const fs = require('fs');
-            for (const p of ['apps/desktop/src-tauri/tauri.conf.json', 'apps/desktop/package.json']) {
+            for (const p of ['apps/desktop/src-tauri/tauri.conf.json', 'apps/desktop/package.json', 'apps/desktop/package-lock.json']) {
               const j = JSON.parse(fs.readFileSync(p, 'utf8'));
               j.version = process.env.VERSION;
               fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
