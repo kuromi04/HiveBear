@@ -187,9 +187,8 @@ jobs:
         shell: bash
         run: which cargo-tauri >/dev/null 2>&1 || cargo install tauri-cli@2.5.0 --locked --force
 
-      # The app version was hardcoded to 0.2.0 in tauri.conf.json, so every
-      # installer shipped as HiveBear_0.2.0_* and the in-app updater always
-      # compared against a stale version. Stamp the version from the git tag.
+      # Keep all desktop manifests and the npm lockfile aligned with the immutable
+      # release tag so installers and the in-app updater report the same version.
       - name: Stamp app version from tag
         shell: bash
         env:
