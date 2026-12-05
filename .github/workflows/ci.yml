@@ -40,6 +40,18 @@ jobs:
           test "$WORKSPACE_VERSION" = "$DESKTOP_VERSION"
           test "$WORKSPACE_VERSION" = "$LOCK_VERSION"
           test "$WORKSPACE_VERSION" = "$TAURI_VERSION"
+          cargo metadata --locked --no-deps --format-version 1 > /tmp/hivebear-metadata.json
+          node -e '
+            const metadata = require("/tmp/hivebear-metadata.json");
+            const expected = process.argv[1];
+            const mismatches = metadata.packages.filter(
+              pkg => pkg.name.startsWith("hivebear-") && pkg.version !== expected
+            );
+            if (mismatches.length) {
+              console.error("Workspace crate versions differ:", mismatches.map(p => p.name + "=" + p.version).join(", "));
+              process.exit(1);
+            }
+          ' "$WORKSPACE_VERSION"
           echo "All release versions match: $WORKSPACE_VERSION"
 
       - name: Cache cargo
