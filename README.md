@@ -24,6 +24,7 @@
   <a href="https://github.com/kuromi04/HiveBear/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.45-cyan.svg" alt="Latest Release" /></a>
   <a href="https://github.com/kuromi04/HiveBear/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/kuromi04/HiveBear/release.yml?label=release%20build" alt="Release build" /></a>
   <a href="https://kuromi04.github.io/HiveBear/"><img src="https://img.shields.io/badge/Official%20Website-Online-ff007f.svg" alt="Official Website" /></a>
+  <a href="docs/KARMA_SPEC.md"><img src="https://img.shields.io/badge/Karma%20Spec-Ed25519%20v1-3b82f6.svg" alt="Karma Technical Spec" /></a>
 </p>
 
 <p align="center">
