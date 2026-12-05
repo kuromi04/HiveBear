@@ -743,13 +743,18 @@ async fn claim_karma(
         ));
     }
 
-    // 5. Anti-Replay verification
+    // 5. Atomic Anti-Replay claim (eliminates TOCTOU double-spend races)
     let receipt_key = format!("{}:{}:{}", r.client_node_id, r.nonce, r.timestamp);
-    if state.processed_receipts.contains_key(&receipt_key) {
-        return Err((
-            StatusCode::CONFLICT,
-            "Receipt already claimed (anti-replay check failed)".to_string(),
-        ));
+    match state.processed_receipts.entry(receipt_key.clone()) {
+        dashmap::mapref::entry::Entry::Occupied(_) => {
+            return Err((
+                StatusCode::CONFLICT,
+                "Receipt already claimed (anti-replay check failed)".to_string(),
+            ));
+        }
+        dashmap::mapref::entry::Entry::Vacant(vacant) => {
+            vacant.insert(now);
+        }
     }
 
     // 6. Calculate Karma (10 tokens = 1 Karma, minimum 1) & rolling hourly pair cap
@@ -761,6 +766,8 @@ async fn claim_karma(
             *pair_entry = (now, 0);
         }
         if pair_entry.1 + points > MAX_PAIR_KARMA_PER_HOUR {
+            // Roll back atomic reservation if rejected by hourly rate limit
+            state.processed_receipts.remove(&receipt_key);
             return Err((
                 StatusCode::TOO_MANY_REQUESTS,
                 format!(
@@ -820,8 +827,7 @@ async fn claim_karma(
         c_rec.last_seen_ts = now;
     }
 
-    // 10. Record receipt as processed & persist ledger atomically to disk
-    state.processed_receipts.insert(receipt_key, now);
+    // 10. Persist ledger atomically to disk (receipt was already atomically recorded in step 5)
     state.persist_ledger();
 
     let worker_tier = KarmaTier::from_balance(new_balance);
@@ -1102,4 +1108,55 @@ async fn relay_result(
     // Only the requesting client may read the answer.
     require_signed(&headers, &r.client_node_id, "relay-result")?;
     Ok(Json(r.value().clone()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hivebear_mesh::identity::NodeIdentity;
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn concurrent_claim_karma_allows_exact_single_claim() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("hivebear-coord-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&temp_dir).expect("create temp dir");
+        let state = Arc::new(CoordinatorState::load_or_new(&temp_dir));
+
+        let client_identity = NodeIdentity::generate();
+        let worker_identity = NodeIdentity::generate();
+        let worker_hex = worker_identity.node_id.to_hex();
+        let receipt = WorkReceipt::sign(&client_identity, &worker_hex, 50, false);
+
+        let mut handles = Vec::new();
+        for _ in 0..16 {
+            let st = Arc::clone(&state);
+            let rec = receipt.clone();
+            handles.push(tokio::spawn(async move {
+                claim_karma(State(st), Json(ClaimKarmaRequest { receipt: rec })).await
+            }));
+        }
+
+        let mut successes = 0usize;
+        let mut conflicts = 0usize;
+        for handle in handles {
+            match handle.await.expect("task join") {
+                Ok(_) => successes += 1,
+                Err((StatusCode::CONFLICT, _)) => conflicts += 1,
+                Err((status, msg)) => panic!("unexpected error: {status} {msg}"),
+            }
+        }
+
+        assert_eq!(successes, 1, "exactly one concurrent claim must succeed");
+        assert_eq!(
+            conflicts, 15,
+            "all duplicate concurrent claims must conflict"
+        );
+        assert_eq!(
+            state.karma.get(&worker_hex).map(|v| *v).unwrap_or(0),
+            karma_earned_for_tokens(50),
+            "worker balance must be credited exactly once"
+        );
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
 }
