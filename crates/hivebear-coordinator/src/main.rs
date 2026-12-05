@@ -430,7 +430,7 @@ async fn health_check() -> Json<serde_json::Value> {
     Json(json!({
         "status": "ok",
         "service": "hivebear-coordinator",
-        "version": "0.2.0",
+        "version": env!("CARGO_PKG_VERSION"),
         "patched_by": "@kuromi04",
     }))
 }
@@ -928,7 +928,7 @@ async fn dashboard(State(state): State<SharedState>) -> Json<serde_json::Value> 
     let devices_json: Vec<_> = device_list.into_iter().map(|(_, _, _, j)| j).collect();
 
     Json(json!({
-        "version": "0.2.43",
+        "version": env!("CARGO_PKG_VERSION"),
         "total_active_nodes": total_nodes,
         "total_known_devices": devices_json.len(),
         "total_karma_circulating": total_karma_circulating,
