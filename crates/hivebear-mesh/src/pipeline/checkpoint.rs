@@ -93,15 +93,13 @@ impl CheckpointStore {
     /// Get a specific checkpoint by session and position.
     pub fn get(&self, session_id: &Uuid, token_position: u32) -> Option<ActivationCheckpoint> {
         let store = self.checkpoints.lock().unwrap_or_else(|e| e.into_inner());
-        store
-            .get(session_id)
-            .and_then(|session_map| {
-                session_map
-                    .iter()
-                    .filter(|((position, _), _)| *position == token_position)
-                    .max_by_key(|(_, cp)| cp.source_layer)
-                    .map(|(_, cp)| cp.clone())
-            })
+        store.get(session_id).and_then(|session_map| {
+            session_map
+                .iter()
+                .filter(|((position, _), _)| *position == token_position)
+                .max_by_key(|(_, cp)| cp.source_layer)
+                .map(|(_, cp)| cp.clone())
+        })
     }
 
     /// Get a checkpoint for an exact pipeline boundary.
@@ -217,7 +215,10 @@ mod tests {
                 .as_ref(),
             &[3, 4]
         );
-        assert_eq!(store.latest_at_layer(&session, 10, 0).unwrap().source_layer, 0);
+        assert_eq!(
+            store.latest_at_layer(&session, 10, 0).unwrap().source_layer,
+            0
+        );
     }
 
     #[test]
