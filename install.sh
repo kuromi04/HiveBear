@@ -2,7 +2,8 @@
 set -euo pipefail
 
 REPO="BeckhamLabsLLC/HiveBear"
-INSTALL_DIR="$HOME/.local/bin"
+INSTALL_DIR="${HIVEBEAR_INSTALL_DIR:-$HOME/.local/bin}"
+RELEASE_TAG="${HIVEBEAR_VERSION:-latest}"
 
 main() {
     echo "HiveBear Installer"
@@ -49,12 +50,10 @@ main() {
             ;;
     esac
 
-    # Version: use HIVEBEAR_VERSION env var, or default to "latest"
-    VERSION="${HIVEBEAR_VERSION:-latest}"
-    if [ "$VERSION" = "latest" ]; then
+    if [ "$RELEASE_TAG" = "latest" ]; then
         BASE_URL="https://github.com/$REPO/releases/latest/download"
     else
-        BASE_URL="https://github.com/$REPO/releases/download/${VERSION}"
+        BASE_URL="https://github.com/$REPO/releases/download/${RELEASE_TAG}"
     fi
 
     DOWNLOAD_URL="${BASE_URL}/hivebear-${TARGET}.tar.gz"
@@ -63,7 +62,8 @@ main() {
 
     echo "Detected:  $OS ($ARCH_NAME)"
     echo "Target:    $TARGET"
-    echo "Version:   $VERSION"
+    echo "Version:   $RELEASE_TAG"
+    echo "Install:   $INSTALL_DIR"
     echo ""
 
     # Create temp directory
@@ -81,12 +81,24 @@ main() {
 
     # Extract
     echo "Extracting..."
-    tar xzf "$TMPDIR/$FILENAME" -C "$TMPDIR"
+    if ! tar xzf "$TMPDIR/$FILENAME" -C "$TMPDIR"; then
+        echo "Error: Failed to extract $FILENAME. The archive may be corrupted."
+        exit 1
+    fi
 
     # Install
-    mkdir -p "$INSTALL_DIR"
+    if ! mkdir -p "$INSTALL_DIR"; then
+        echo "Error: Cannot create installation directory: $INSTALL_DIR"
+        exit 1
+    fi
+
+    if [ ! -w "$INSTALL_DIR" ]; then
+        echo "Error: Installation directory is not writable: $INSTALL_DIR"
+        exit 1
+    fi
+
     cp "$TMPDIR/hivebear" "$INSTALL_DIR/hivebear"
-    chmod +x "$INSTALL_DIR/hivebear"
+    chmod 755 "$INSTALL_DIR/hivebear"
     echo "Installed hivebear to $INSTALL_DIR/hivebear"
 
     # Check if INSTALL_DIR is in PATH
@@ -96,17 +108,17 @@ main() {
         *)
             echo ""
             echo "NOTE: $INSTALL_DIR is not in your PATH."
-            echo "Add it by appending this to your shell profile (~/.bashrc, ~/.zshrc, etc.):"
+            echo "Add it by appending this to your shell profile (~/.bashrc, ~/.zshrc, ~/.fish/config.fish, etc.):"
             echo ""
-            echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
+            echo "  export PATH=\"$INSTALL_DIR:\$PATH\""
             echo ""
             ;;
     esac
 
     # Verify installation
     if "$INSTALL_DIR/hivebear" --version >/dev/null 2>&1; then
-        VERSION="$("$INSTALL_DIR/hivebear" --version)"
-        echo "Verified: $VERSION"
+        INSTALLED_VERSION="$("$INSTALL_DIR/hivebear" --version)"
+        echo "Verified: $INSTALLED_VERSION"
     else
         echo "Warning: Could not verify installation. The binary may require additional dependencies."
     fi
@@ -122,9 +134,15 @@ download() {
     local url="$1"
     local output="$2"
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL "$url" -o "$output"
+        if ! curl -fsSL "$url" -o "$output"; then
+            echo "Error: Failed to download $url"
+            exit 1
+        fi
     elif command -v wget >/dev/null 2>&1; then
-        wget -qO "$output" "$url"
+        if ! wget -qO "$output" "$url"; then
+            echo "Error: Failed to download $url"
+            exit 1
+        fi
     else
         echo "Error: Neither curl nor wget found. Please install one and try again."
         exit 1
@@ -137,8 +155,9 @@ verify_checksum() {
     local filename="$3"
 
     # Extract expected hash for our file from SHA256SUMS.txt
+    # Use -F for fixed string match to avoid regex issues
     local expected
-    expected="$(grep "$filename" "$checksums_file" | awk '{print $1}')"
+    expected="$(grep -F "$filename" "$checksums_file" | awk '{print $1}')"
 
     if [ -z "$expected" ]; then
         echo "Error: No checksum found for $filename in SHA256SUMS.txt. Aborting."
@@ -170,4 +189,4 @@ verify_checksum() {
     echo "Checksum OK"
 }
 
-main
+main "$@"
