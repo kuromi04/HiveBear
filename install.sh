@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-REPO="BeckhamLabsLLC/HiveBear"
+REPO="kuromi04/HiveBear"
 INSTALL_DIR="${HIVEBEAR_INSTALL_DIR:-$HOME/.local/bin}"
 RELEASE_TAG="${HIVEBEAR_VERSION:-latest}"
 
@@ -11,57 +11,61 @@ main() {
     echo ""
 
     # Detect OS
-    OS="$(uname -s)"
-    case "$OS" in
-        Linux)  OS_NAME="linux" ;;
-        Darwin) OS_NAME="macos" ;;
+    local os os_name
+    os="$(uname -s)"
+    case "$os" in
+        Linux)  os_name="linux" ;;
+        Darwin) os_name="macos" ;;
         CYGWIN*|MINGW*|MSYS*)
             echo "Error: Windows is not supported by this installer."
-            echo "Please download the .msi installer from:"
+            echo "Please download the Windows installer from:"
             echo "  https://github.com/$REPO/releases/latest"
             exit 1
             ;;
         *)
-            echo "Error: Unsupported operating system: $OS"
+            echo "Error: Unsupported operating system: $os"
             exit 1
             ;;
     esac
 
     # Detect architecture
-    ARCH="$(uname -m)"
-    case "$ARCH" in
-        x86_64|amd64)   ARCH_NAME="x86_64" ;;
-        aarch64|arm64)   ARCH_NAME="aarch64" ;;
+    local arch arch_name
+    arch="$(uname -m)"
+    case "$arch" in
+        x86_64|amd64)   arch_name="x86_64" ;;
+        aarch64|arm64)  arch_name="aarch64" ;;
         *)
-            echo "Error: Unsupported architecture: $ARCH"
+            echo "Error: Unsupported architecture: $arch"
             exit 1
             ;;
     esac
 
     # Map to Rust target triple
-    case "${OS_NAME}-${ARCH_NAME}" in
-        linux-x86_64)   TARGET="x86_64-unknown-linux-gnu" ;;
-        linux-aarch64)  TARGET="aarch64-unknown-linux-gnu" ;;
-        macos-x86_64)   TARGET="x86_64-apple-darwin" ;;
-        macos-aarch64)  TARGET="aarch64-apple-darwin" ;;
+    local target
+    case "${os_name}-${arch_name}" in
+        linux-x86_64)   target="x86_64-unknown-linux-gnu" ;;
+        linux-aarch64)  target="aarch64-unknown-linux-gnu" ;;
+        macos-x86_64)   target="x86_64-apple-darwin" ;;
+        macos-aarch64)  target="aarch64-apple-darwin" ;;
         *)
-            echo "Error: Unsupported platform: ${OS_NAME}-${ARCH_NAME}"
+            echo "Error: Unsupported platform: ${os_name}-${arch_name}"
             exit 1
             ;;
     esac
 
+    local base_url
     if [ "$RELEASE_TAG" = "latest" ]; then
-        BASE_URL="https://github.com/$REPO/releases/latest/download"
+        base_url="https://github.com/$REPO/releases/latest/download"
     else
-        BASE_URL="https://github.com/$REPO/releases/download/${RELEASE_TAG}"
+        base_url="https://github.com/$REPO/releases/download/${RELEASE_TAG}"
     fi
 
-    DOWNLOAD_URL="${BASE_URL}/hivebear-${TARGET}.tar.gz"
-    CHECKSUMS_URL="${BASE_URL}/SHA256SUMS.txt"
-    FILENAME="hivebear-${TARGET}.tar.gz"
+    local filename="hivebear-${target}.tar.gz"
+    local download_url="${base_url}/${filename}"
+    local checksums_url="${base_url}/SHA256SUMS.txt"
 
-    echo "Detected:  $OS ($ARCH_NAME)"
-    echo "Target:    $TARGET"
+    echo "Detected:  $os ($arch_name)"
+    echo "Target:    $target"
     echo "Version:   $RELEASE_TAG"
     echo "Install:   $INSTALL_DIR"
     echo ""
@@ -72,17 +76,17 @@ main() {
 
     # Download binary
     echo "Downloading hivebear..."
-    download "$DOWNLOAD_URL" "$TMPDIR/$FILENAME"
+    download "$download_url" "$TMPDIR/$filename"
 
     # Download checksums and verify
     echo "Verifying checksum..."
-    download "$CHECKSUMS_URL" "$TMPDIR/SHA256SUMS.txt"
-    verify_checksum "$TMPDIR/$FILENAME" "$TMPDIR/SHA256SUMS.txt" "$FILENAME"
+    download "$checksums_url" "$TMPDIR/SHA256SUMS.txt"
+    verify_checksum "$TMPDIR/$filename" "$TMPDIR/SHA256SUMS.txt" "$filename"
 
     # Extract
     echo "Extracting..."
-    if ! tar xzf "$TMPDIR/$FILENAME" -C "$TMPDIR"; then
-        echo "Error: Failed to extract $FILENAME. The archive may be corrupted."
+    if ! tar xzf "$TMPDIR/$filename" -C "$TMPDIR"; then
+        echo "Error: Failed to extract $filename. The archive may be corrupted."
         exit 1
     fi
 
@@ -108,7 +112,7 @@ main() {
         *)
             echo ""
             echo "NOTE: $INSTALL_DIR is not in your PATH."
-            echo "Add it by appending this to your shell profile (~/.bashrc, ~/.zshrc, ~/.fish/config.fish, etc.):"
+            echo "Add it by appending this to your shell profile (~/.bashrc, ~/.zshrc, ~/.config/fish/config.fish, etc.):"
             echo ""
             echo "  export PATH=\"$INSTALL_DIR:\$PATH\""
             echo ""
@@ -116,9 +120,10 @@ main() {
     esac
 
     # Verify installation
+    local installed_version
     if "$INSTALL_DIR/hivebear" --version >/dev/null 2>&1; then
-        INSTALLED_VERSION="$("$INSTALL_DIR/hivebear" --version)"
-        echo "Verified: $INSTALLED_VERSION"
+        installed_version="$("$INSTALL_DIR/hivebear" --version)"
+        echo "Verified: $installed_version"
     else
         echo "Warning: Could not verify installation. The binary may require additional dependencies."
     fi
@@ -154,10 +159,9 @@ verify_checksum() {
     local checksums_file="$2"
     local filename="$3"
 
-    # Extract expected hash for our file from SHA256SUMS.txt
-    # Use -F for fixed string match to avoid regex issues
+    # Match exact filename in column 2 (with or without leading '*' binary mode marker)
     local expected
-    expected="$(grep -F "$filename" "$checksums_file" | awk '{print $1}')"
+    expected="$(awk -v f="$filename" '$2 == f || $2 == "*" f { print $1; exit }' "$checksums_file")"
 
     if [ -z "$expected" ]; then
         echo "Error: No checksum found for $filename in SHA256SUMS.txt. Aborting."
