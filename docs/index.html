@@ -3,27 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HiveBear v0.2.46 — Red de Datos P2P de IA en Rust (PC, Android y Termux)</title>
-    <meta name="description" content="HiveBear es una red de datos P2P en Rust con coordinación ligera de descubrimiento: inferencia distribuida por capas, recuperación automática con checkpoints, conectividad 4G/5G con HTTPS Relay Ed25519 y economía de Karma auditable.">
+    <title>HiveBear v0.2.46 — Red de Datos P2P de IA en Rust</title>
+    <meta name="description" content="HiveBear: inferencia distribuida por capas en Rust, recuperación automática con checkpoints, conectividad 4G/5G con HTTPS Relay Ed25519 y economía de Karma auditable.">
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-base: #060913;
-            --bg-surface: #0d1425;
-            --bg-card: rgba(17, 25, 45, 0.72);
-            --border-subtle: rgba(148, 163, 184, 0.14);
-            --border-glow: rgba(59, 130, 246, 0.35);
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --accent-blue: #3b82f6;
-            --accent-blue-light: #60a5fa;
-            --accent-red: #ef4444;
-            --accent-red-light: #f87171;
-            --accent-green: #22c55e;
-            --radius: 16px;
+            --bg: #09090b;
+            --surface: #111114;
+            --surface-2: #16161a;
+            --border: #27272a;
+            --border-strong: #3f3f46;
+            --text: #fafafa;
+            --muted: #a1a1aa;
+            --dim: #71717a;
+            --amber: #f59e0b;
+            --amber-soft: rgba(245, 158, 11, 0.12);
+            --mint: #10b981;
+            --mint-soft: rgba(16, 185, 129, 0.12);
+            --coral: #fb7185;
+            --mono: 'IBM Plex Mono', monospace;
+            --sans: 'Space Grotesk', system-ui, sans-serif;
         }
 
         * {
@@ -37,616 +39,645 @@
         }
 
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: var(--bg-base);
-            color: var(--text-primary);
-            line-height: 1.65;
+            font-family: var(--sans);
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.55;
             overflow-x: hidden;
             background-image:
-                radial-gradient(circle at 12% 10%, rgba(59, 130, 246, 0.16), transparent 36%),
-                radial-gradient(circle at 88% 14%, rgba(239, 68, 68, 0.13), transparent 36%),
-                radial-gradient(circle at 50% 85%, rgba(59, 130, 246, 0.08), transparent 45%);
+                linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+            background-size: 40px 40px;
         }
 
-        a {
-            color: inherit;
-            text-decoration: none;
-        }
+        a { color: inherit; text-decoration: none; }
 
-        .container {
-            max-width: 1140px;
+        .wrap {
+            max-width: 1200px;
             margin: 0 auto;
             padding: 0 24px;
         }
 
-        /* Navbar */
+        /* Top bar */
         header {
             position: sticky;
             top: 0;
-            z-index: 50;
-            backdrop-filter: blur(14px);
-            background: rgba(6, 9, 19, 0.78);
-            border-bottom: 1px solid var(--border-subtle);
+            z-index: 40;
+            background: rgba(9, 9, 11, 0.88);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 64px;
+            gap: 16px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 1.05rem;
+            letter-spacing: -0.02em;
+        }
+
+        .logo img {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            border: 1px solid var(--border-strong);
+        }
+
+        .ver-tag {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            color: var(--amber);
+            background: var(--amber-soft);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            padding: 2px 8px;
+            border-radius: 4px;
         }
 
         .nav {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            height: 70px;
-            gap: 16px;
+            gap: 24px;
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            color: var(--muted);
         }
 
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-weight: 800;
-            font-size: 1.15rem;
-            letter-spacing: -0.02em;
-        }
+        .nav a:hover { color: var(--text); }
 
-        .brand img {
-            width: 34px;
-            height: 34px;
-            border-radius: 9px;
-        }
-
-        .badge-ver {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.72rem;
+        .nav-btn {
+            background: var(--amber);
+            color: #09090b !important;
             font-weight: 600;
-            padding: 3px 9px;
-            border-radius: 999px;
-            background: rgba(59, 130, 246, 0.15);
-            border: 1px solid rgba(59, 130, 246, 0.35);
-            color: var(--accent-blue-light);
+            padding: 7px 14px;
+            border-radius: 4px;
+            transition: background 0.15s ease;
         }
 
-        .nav-links {
-            display: flex;
-            align-items: center;
-            gap: 22px;
-            font-size: 0.92rem;
-            color: var(--text-secondary);
-        }
+        .nav-btn:hover { background: #fbbf24; }
 
-        .nav-links a:hover {
-            color: var(--text-primary);
-        }
-
-        .nav-cta {
-            padding: 8px 16px;
-            border-radius: 10px;
-            font-weight: 600;
-            font-size: 0.88rem;
-            background: linear-gradient(135deg, var(--accent-blue), var(--accent-red));
-            color: #fff !important;
-            transition: transform 0.18s ease, opacity 0.18s ease;
-        }
-
-        .nav-cta:hover {
-            transform: translateY(-1px);
-            opacity: 0.94;
-        }
-
-        /* Hero */
+        /* Hero Split: Editorial Left + Obsidian Graph Right */
         .hero {
-            padding: 84px 0 64px;
-            text-align: center;
+            padding: 56px 0 64px;
+            border-bottom: 1px solid var(--border);
         }
 
-        .hero-pill {
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1.08fr 0.92fr;
+            gap: 32px;
+            align-items: stretch;
+        }
+
+        .eyebrow {
+            font-family: var(--mono);
+            font-size: 0.76rem;
+            color: var(--mint);
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            padding: 6px 14px;
-            border-radius: 999px;
-            background: rgba(239, 68, 68, 0.12);
-            border: 1px solid rgba(239, 68, 68, 0.32);
-            color: var(--accent-red-light);
-            font-size: 0.82rem;
-            font-weight: 600;
-            margin-bottom: 24px;
+            margin-bottom: 18px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .dot-live {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--mint);
+            box-shadow: 0 0 10px var(--mint);
         }
 
         .hero h1 {
-            font-size: clamp(2.2rem, 5vw, 3.8rem);
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            line-height: 1.12;
-            max-width: 900px;
-            margin: 0 auto 20px;
+            font-size: clamp(2.4rem, 4.8vw, 3.8rem);
+            font-weight: 700;
+            line-height: 1.05;
+            letter-spacing: -0.035em;
+            margin-bottom: 20px;
         }
 
-        .gradient-text {
-            background: linear-gradient(100deg, var(--accent-blue-light) 0%, #93c5fd 42%, var(--accent-red-light) 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+        .hero h1 em {
+            font-style: normal;
+            color: var(--amber);
         }
 
-        .hero-sub {
-            max-width: 740px;
-            margin: 0 auto 36px;
-            font-size: 1.1rem;
-            color: var(--text-secondary);
+        .hero-desc {
+            color: var(--muted);
+            font-size: 1.04rem;
+            max-width: 560px;
+            margin-bottom: 28px;
         }
 
-        .hero-actions {
+        .actions {
             display: flex;
             flex-wrap: wrap;
-            justify-content: center;
-            gap: 14px;
-            margin-bottom: 48px;
+            gap: 12px;
+            margin-bottom: 32px;
         }
 
         .btn {
+            font-family: var(--mono);
+            font-size: 0.84rem;
+            font-weight: 600;
+            padding: 12px 18px;
+            border-radius: 4px;
+            border: 1px solid var(--border-strong);
             display: inline-flex;
             align-items: center;
-            justify-content: center;
             gap: 8px;
-            padding: 13px 24px;
-            border-radius: 12px;
-            font-weight: 600;
-            font-size: 0.95rem;
-            transition: all 0.2s ease;
-            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.15s ease;
         }
 
-        .btn-primary {
-            background: linear-gradient(135deg, var(--accent-blue), #2563eb 55%, var(--accent-red));
-            color: #fff;
-            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.25);
+        .btn-amber {
+            background: var(--amber);
+            color: #09090b;
+            border-color: var(--amber);
         }
 
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 14px 36px rgba(239, 68, 68, 0.28);
+        .btn-amber:hover { background: #fbbf24; }
+
+        .btn-ghost {
+            background: var(--surface);
+            color: var(--text);
         }
 
-        .btn-secondary {
-            background: var(--bg-card);
-            border-color: var(--border-subtle);
-            color: var(--text-primary);
+        .btn-ghost:hover {
+            border-color: var(--amber);
+            color: var(--amber);
         }
 
-        .btn-secondary:hover {
-            border-color: var(--accent-blue);
-            background: rgba(59, 130, 246, 0.1);
-        }
-
-        /* Metrics bar */
-        .metrics {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 16px;
-            margin-top: 12px;
-        }
-
-        .metric-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius);
-            padding: 20px;
-            text-align: left;
-        }
-
-        .metric-value {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 1.35rem;
-            font-weight: 700;
-            color: var(--text-primary);
-            margin-bottom: 4px;
-        }
-
-        .metric-label {
-            font-size: 0.84rem;
-            color: var(--text-secondary);
-        }
-
-        /* Sections */
-        section {
-            padding: 72px 0;
-        }
-
-        .section-head {
-            max-width: 720px;
-            margin-bottom: 42px;
-        }
-
-        .section-kicker {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.78rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.1em;
-            color: var(--accent-blue-light);
-            margin-bottom: 10px;
-        }
-
-        .section-head h2 {
-            font-size: clamp(1.7rem, 3.2vw, 2.4rem);
-            font-weight: 800;
-            letter-spacing: -0.025em;
-            margin-bottom: 12px;
-        }
-
-        .section-head p {
-            color: var(--text-secondary);
-            font-size: 1rem;
-        }
-
-        /* Differentiator Grid */
-        .grid-2 {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 20px;
-        }
-
-        .grid-3 {
+        .spec-strip {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
+            border: 1px solid var(--border);
+            background: var(--surface);
         }
 
-        .card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius);
-            padding: 26px;
-            transition: border-color 0.2s ease, transform 0.2s ease;
+        .spec-item {
+            padding: 14px 16px;
+            border-right: 1px solid var(--border);
         }
 
-        .card:hover {
-            border-color: var(--border-glow);
-            transform: translateY(-2px);
+        .spec-item:last-child { border-right: none; }
+
+        .spec-k {
+            font-family: var(--mono);
+            font-size: 0.68rem;
+            color: var(--dim);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
         }
 
-        .card-icon {
-            display: inline-flex;
+        .spec-v {
+            font-family: var(--mono);
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--text);
+            margin-top: 3px;
+        }
+
+        /* Obsidian Graph Panel */
+        .graph-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            min-height: 410px;
+            position: relative;
+        }
+
+        .graph-header {
+            display: flex;
             align-items: center;
-            justify-content: center;
-            width: 42px;
-            height: 42px;
-            border-radius: 11px;
+            justify-content: space-between;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            font-family: var(--mono);
+            font-size: 0.74rem;
+            color: var(--muted);
+        }
+
+        .graph-canvas-wrap {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #meshGraph {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .graph-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 16px;
+            border-top: 1px solid var(--border);
+            background: #0c0c0f;
+            font-family: var(--mono);
+            font-size: 0.74rem;
+        }
+
+        #graphStatus {
+            color: var(--mint);
+        }
+
+        .sim-btn {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 6px 11px;
+            background: transparent;
+            color: var(--amber);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            border-radius: 3px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .sim-btn:hover {
+            background: var(--amber);
+            color: #09090b;
+        }
+
+        /* Section headers */
+        section {
+            padding: 72px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sec-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 24px;
+            margin-bottom: 36px;
+            flex-wrap: wrap;
+        }
+
+        .sec-num {
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            color: var(--amber);
+            margin-bottom: 8px;
+        }
+
+        .sec-top h2 {
+            font-size: clamp(1.7rem, 3vw, 2.3rem);
+            letter-spacing: -0.025em;
+            max-width: 620px;
+        }
+
+        .sec-top p {
+            color: var(--muted);
+            max-width: 420px;
+            font-size: 0.94rem;
+        }
+
+        /* Bento Grid */
+        .bento {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+        }
+
+        .bento-cell {
+            background: var(--surface);
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 16px;
+            transition: background 0.15s ease;
+        }
+
+        .bento-cell:hover {
+            background: var(--surface-2);
+        }
+
+        .span-7 { grid-column: span 7; }
+        .span-5 { grid-column: span 5; }
+        .span-6 { grid-column: span 6; }
+        .span-4 { grid-column: span 4; }
+
+        .cell-tag {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--dim);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .bento-cell h3 {
             font-size: 1.25rem;
-            margin-bottom: 16px;
-            background: rgba(59, 130, 246, 0.14);
-            border: 1px solid rgba(59, 130, 246, 0.28);
-        }
-
-        .card-icon.red {
-            background: rgba(239, 68, 68, 0.14);
-            border-color: rgba(239, 68, 68, 0.3);
-        }
-
-        .card h3 {
-            font-size: 1.15rem;
-            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-top: 6px;
             margin-bottom: 10px;
         }
 
-        .card p {
+        .bento-cell p {
+            color: var(--muted);
             font-size: 0.94rem;
-            color: var(--text-secondary);
-            margin-bottom: 14px;
         }
 
-        .code-link {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.8rem;
-            color: var(--accent-blue-light);
+        code {
+            font-family: var(--mono);
+            font-size: 0.84em;
+            color: var(--amber);
+            background: rgba(245, 158, 11, 0.08);
+            padding: 1px 5px;
+            border-radius: 3px;
+        }
+
+        .file-ref {
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            color: var(--mint);
             display: inline-flex;
             align-items: center;
             gap: 6px;
+            padding-top: 6px;
         }
 
-        .code-link:hover {
-            text-decoration: underline;
-        }
+        .file-ref:hover { text-decoration: underline; }
 
-        /* Architecture flow */
-        .arch-box {
-            background: linear-gradient(145deg, rgba(13, 20, 37, 0.9), rgba(10, 15, 28, 0.95));
-            border: 1px solid var(--border-subtle);
-            border-radius: 20px;
-            padding: 32px;
-        }
-
-        .arch-layers {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 18px;
-            margin-top: 24px;
-        }
-
-        .arch-step {
-            background: rgba(6, 9, 19, 0.65);
-            border: 1px solid var(--border-subtle);
-            border-radius: 14px;
-            padding: 20px;
-        }
-
-        .arch-step-num {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.75rem;
-            color: var(--accent-red-light);
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .arch-step h4 {
-            font-size: 1rem;
-            margin-bottom: 8px;
-        }
-
-        .arch-step p {
-            font-size: 0.88rem;
-            color: var(--text-secondary);
-        }
-
-        /* Verification Matrix */
-        .table-wrap {
-            overflow-x: auto;
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius);
-        }
-
-        table {
+        /* Audit Table */
+        .audit-table {
             width: 100%;
             border-collapse: collapse;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            font-size: 0.9rem;
+        }
+
+        .audit-table th, .audit-table td {
+            padding: 15px 18px;
+            border-bottom: 1px solid var(--border);
             text-align: left;
-            font-size: 0.92rem;
         }
 
-        th, td {
-            padding: 16px 20px;
-            border-bottom: 1px solid var(--border-subtle);
-        }
-
-        th {
-            font-size: 0.8rem;
+        .audit-table th {
+            font-family: var(--mono);
+            font-size: 0.74rem;
+            color: var(--dim);
             text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--text-secondary);
-            background: rgba(15, 23, 42, 0.65);
+            background: #0c0c0f;
         }
 
-        tr:last-child td {
-            border-bottom: none;
-        }
+        .audit-table tr:last-child td { border-bottom: none; }
 
-        .pill-ok {
-            display: inline-block;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.76rem;
-            font-weight: 600;
-            padding: 3px 10px;
-            border-radius: 999px;
-            background: rgba(34, 197, 94, 0.14);
-            color: #4ade80;
-            border: 1px solid rgba(34, 197, 94, 0.3);
+        .status-chip {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            color: var(--mint);
+            background: var(--mint-soft);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            padding: 2px 8px;
+            border-radius: 3px;
+            white-space: nowrap;
         }
 
         /* Downloads */
         .dl-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 16px;
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
         }
 
-        .dl-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius);
+        .dl-item {
+            background: var(--surface);
             padding: 22px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             gap: 14px;
-            transition: border-color 0.2s ease, transform 0.2s ease;
+            transition: background 0.15s ease;
         }
 
-        .dl-card:hover {
-            border-color: var(--accent-blue);
-            transform: translateY(-2px);
+        .dl-item:hover { background: var(--surface-2); }
+
+        .dl-item.featured {
+            background: linear-gradient(180deg, rgba(245, 158, 11, 0.08), var(--surface));
         }
 
-        .dl-card.highlight {
-            border-color: rgba(239, 68, 68, 0.4);
-            background: linear-gradient(155deg, rgba(239, 68, 68, 0.09), rgba(17, 25, 45, 0.85));
-        }
-
-        .dl-title {
+        .dl-name {
             font-weight: 700;
-            font-size: 1.05rem;
+            font-size: 1.02rem;
         }
 
-        .dl-meta {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.8rem;
-            color: var(--text-secondary);
+        .dl-file {
+            font-family: var(--mono);
+            font-size: 0.76rem;
+            color: var(--dim);
+            margin-top: 3px;
         }
 
-        .cmd-box {
-            margin-top: 24px;
-            background: #04070f;
-            border: 1px solid var(--border-subtle);
-            border-radius: 14px;
-            padding: 18px 20px;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.85rem;
-            color: #cbd5e1;
-            overflow-x: auto;
-        }
-
-        .cmd-label {
-            font-size: 0.75rem;
-            color: var(--accent-blue-light);
-            margin-bottom: 8px;
-            display: block;
-            font-weight: 600;
-        }
-
-        /* Footer */
-        footer {
-            border-top: 1px solid var(--border-subtle);
-            padding: 40px 0 56px;
-            color: var(--text-secondary);
-            font-size: 0.88rem;
-        }
-
-        .footer-inner {
+        .cli-bar {
+            margin-top: 20px;
+            background: #0c0c0f;
+            border: 1px solid var(--border);
+            padding: 16px 20px;
+            font-family: var(--mono);
+            font-size: 0.82rem;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
+            gap: 12px;
+        }
+
+        .cli-bar span { color: var(--muted); }
+        .cli-bar strong { color: var(--amber); font-weight: 500; }
+
+        footer {
+            padding: 36px 0 48px;
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            color: var(--dim);
+        }
+
+        .foot-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
             gap: 16px;
         }
 
-        .footer-links {
+        .foot-links {
             display: flex;
             flex-wrap: wrap;
             gap: 18px;
         }
 
-        .footer-links a:hover {
-            color: var(--text-primary);
-        }
+        .foot-links a:hover { color: var(--text); }
 
-        @media (max-width: 900px) {
-            .metrics, .grid-2, .grid-3, .arch-layers, .dl-grid {
-                grid-template-columns: 1fr;
-            }
-            .nav-links {
-                display: none;
-            }
+        @media (max-width: 960px) {
+            .hero-grid, .dl-grid, .spec-strip { grid-template-columns: 1fr; }
+            .span-7, .span-5, .span-6, .span-4 { grid-column: span 12; }
+            .nav { display: none; }
+            .spec-item { border-right: none; border-bottom: 1px solid var(--border); }
+            .spec-item:last-child { border-bottom: none; }
         }
     </style>
 </head>
 <body>
 
 <header>
-    <div class="container nav">
-        <a href="#" class="brand">
-            <img src="assets/logo.png" alt="HiveBear Logo">
-            <span>HiveBear</span>
-            <span class="badge-ver">v0.2.46</span>
+    <div class="wrap topbar">
+        <a href="#" class="logo">
+            <img src="assets/logo.png" alt="HiveBear">
+            <span>HIVEBEAR</span>
+            <span class="ver-tag">v0.2.46</span>
         </a>
-        <nav class="nav-links">
-            <a href="#diferenciadores">Diferenciadores</a>
-            <a href="#arquitectura">Arquitectura</a>
-            <a href="#auditoria">Código Auditable</a>
+        <nav class="nav">
+            <a href="#diferenciadores">01. Diferenciadores</a>
+            <a href="#arquitectura">02. Arquitectura</a>
+            <a href="#auditoria">03. Auditoría</a>
             <a href="how-it-works.html">Cómo Funciona</a>
-            <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">Karma Spec</a>
-            <a href="#descargas" class="nav-cta">Descargar</a>
+            <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">KARMA_SPEC</a>
+            <a href="#descargas" class="nav-btn">Descargar</a>
         </nav>
     </div>
 </header>
 
 <main>
     <section class="hero">
-        <div class="container">
-            <div class="hero-pill">Rust + QUIC + Ed25519 · PC, Android y Termux</div>
-            <h1>
-                Inferencia Distribuida de IA en una
-                <span class="gradient-text">Red de Datos P2P</span>
-            </h1>
-            <p class="hero-sub">
-                HiveBear combina paralelismo real por capas, recuperación automática con checkpoints,
-                conectividad global para WiFi y datos móviles 4G/5G, y una economía de Karma con recibos
-                criptográficos Ed25519 verificables en código abierto.
-            </p>
-            <div class="hero-actions">
-                <a href="#descargas" class="btn btn-primary">Descargar HiveBear v0.2.46</a>
-                <a href="https://34-63-209-220.sslip.io/dashboard" target="_blank" class="btn btn-secondary">Ver Red en Vivo</a>
-                <a href="https://github.com/kuromi04/HiveBear" target="_blank" class="btn btn-secondary">Código Fuente (GitHub)</a>
+        <div class="wrap hero-grid">
+            <div>
+                <div class="eyebrow">
+                    <span class="dot-live"></span>
+                    Red de Datos P2P en Rust · PC, Android y Termux
+                </div>
+                <h1>
+                    Inferencia distribuida por capas que <em>se recupera sola</em>.
+                </h1>
+                <p class="hero-desc">
+                    HiveBear une ordenadores y teléfonos Android en una red P2P con coordinación ligera de descubrimiento:
+                    paralelismo por etapas, checkpoints por <code>(token, capa)</code>, fallback HTTPS Relay firmado con
+                    Ed25519 para redes 4G/5G y recibos de Karma con reclamo atómico.
+                </p>
+                <div class="actions">
+                    <a href="#descargas" class="btn btn-amber">Descargar v0.2.46 ↓</a>
+                    <a href="https://34-63-209-220.sslip.io/dashboard" target="_blank" class="btn btn-ghost">Dashboard en Vivo ↗</a>
+                    <a href="https://github.com/kuromi04/HiveBear" target="_blank" class="btn btn-ghost">GitHub ↗</a>
+                </div>
+                <div class="spec-strip">
+                    <div class="spec-item">
+                        <div class="spec-k">Transporte</div>
+                        <div class="spec-v">QUIC + HTTPS Relay</div>
+                    </div>
+                    <div class="spec-item">
+                        <div class="spec-k">Recuperación</div>
+                        <div class="spec-v">Checkpoint (tok, capa)</div>
+                    </div>
+                    <div class="spec-item">
+                        <div class="spec-k">Identidad</div>
+                        <div class="spec-v">Ed25519 + Atómico</div>
+                    </div>
+                </div>
             </div>
 
-            <div class="metrics">
-                <div class="metric-card">
-                    <div class="metric-value">PC ↔ Android</div>
-                    <div class="metric-label">Windows, macOS, Linux, APK nativo y Termux CLI en un solo mesh.</div>
+            <div class="graph-panel">
+                <div class="graph-header">
+                    <span>MESH TOPOLOGY · LIVE SIMULATION</span>
+                    <span>ED25519 / QUIC</span>
                 </div>
-                <div class="metric-card">
-                    <div class="metric-value">Layer Pipeline</div>
-                    <div class="metric-label">Planificador real por rangos de capas con recuperación por checkpoints.</div>
+                <div class="graph-canvas-wrap">
+                    <canvas id="meshGraph"></canvas>
                 </div>
-                <div class="metric-card">
-                    <div class="metric-value">QUIC + HTTPS</div>
-                    <div class="metric-label">P2P directo en LAN/STUN con fallback HTTPS Relay firmado con Ed25519.</div>
-                </div>
-                <div class="metric-card">
-                    <div class="metric-value">Ed25519 Karma</div>
-                    <div class="metric-label">Recibos firmados por el cliente, reclamo atómico y especificación pública.</div>
+                <div class="graph-footer">
+                    <span id="graphStatus">● Pipeline activo · capas 0..12 → 12..24</span>
+                    <button class="sim-btn" id="simFailBtn" type="button">Simular caída de nodo</button>
                 </div>
             </div>
         </div>
     </section>
 
     <section id="diferenciadores">
-        <div class="container">
-            <div class="section-head">
-                <div class="section-kicker">Diferenciadores Técnicos</div>
-                <h2>Construido en Rust para unir dispositivos reales en redes reales</h2>
-                <p>
-                    Cada capacidad anunciada aquí corresponde a módulos concretos implementados,
-                    probados en CI y auditables directamente en el repositorio.
-                </p>
+        <div class="wrap">
+            <div class="sec-top">
+                <div>
+                    <div class="sec-num">01 / DIFERENCIADORES VERIFICABLES</div>
+                    <h2>Cuatro piezas de ingeniería implementadas en Rust</h2>
+                </div>
+                <p>Cada función enlazada directamente a su módulo fuente en el repositorio, sin afirmaciones opacas.</p>
             </div>
 
-            <div class="grid-2">
-                <article class="card">
-                    <div class="card-icon">🧩</div>
-                    <h3>1. Paralelismo Real por Capas entre Dispositivos</h3>
-                    <p>
-                        En lugar de limitarse a enrutar peticiones enteras, <code>InferencePlan</code> divide los rangos
-                        de capas del modelo entre nodos distintos y <code>MeshPipelineHandler</code> ejecuta el
-                        <em>forward pass</em> etapa por etapa, permitiendo colaborar entre equipos heterogéneos.
-                    </p>
-                    <a class="code-link" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/scheduler/plan.rs" target="_blank">
+            <div class="bento">
+                <article class="bento-cell span-7">
+                    <div>
+                        <div class="cell-tag">Pipeline Parallelism</div>
+                        <h3>Inferencia real por capas entre nodos heterogéneos</h3>
+                        <p>
+                            <code>InferencePlan</code> asigna rangos de capas a dispositivos distintos y
+                            <code>MeshPipelineHandler</code> ejecuta el <em>forward pass</em> etapa por etapa,
+                            permitiendo combinar PCs y móviles Android dentro de una misma sesión.
+                        </p>
+                    </div>
+                    <a class="file-ref" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/scheduler/plan.rs" target="_blank">
                         crates/hivebear-mesh/src/scheduler/plan.rs →
                     </a>
                 </article>
 
-                <article class="card">
-                    <div class="card-icon red">♻️</div>
-                    <h3>2. Recuperación Automática con Checkpoints por (Token, Capa)</h3>
-                    <p>
-                        <code>CheckpointStore</code> indexa tensores de activación por <code>(token_position, source_layer)</code>.
-                        Si un nodo cae en mitad de la generación, <code>PipelineRecoveryCoordinator</code> detecta la baja,
-                        reasigna las capas a un peer standby y reanuda la inferencia desde el último checkpoint sin empezar de cero.
-                    </p>
-                    <a class="code-link" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/pipeline/recovery.rs" target="_blank">
+                <article class="bento-cell span-5">
+                    <div>
+                        <div class="cell-tag">Failover &amp; Checkpoints</div>
+                        <h3>Recuperación automática sin reiniciar</h3>
+                        <p>
+                            <code>CheckpointStore</code> guarda activaciones por <code>(token_position, source_layer)</code>.
+                            Ante una caída, <code>PipelineRecoveryCoordinator</code> reasigna las capas a un peer standby
+                            y reanuda desde el último checkpoint.
+                        </p>
+                    </div>
+                    <a class="file-ref" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/pipeline/recovery.rs" target="_blank">
                         crates/hivebear-mesh/src/pipeline/recovery.rs →
                     </a>
                 </article>
 
-                <article class="card">
-                    <div class="card-icon">🌐</div>
-                    <h3>3. Conectividad Global: LAN, QUIC P2P y Relay 4G/5G</h3>
-                    <p>
-                        En WiFi local los nodos se descubren automáticamente con cero latencia. Fuera de casa,
-                        HiveBear intenta conexión directa QUIC/STUN y, cuando el NAT simétrico o las operadoras
-                        móviles bloquean UDP, conmuta automáticamente a un <strong>HTTPS Relay autenticado con Ed25519</strong>.
-                    </p>
-                    <a class="code-link" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-coordinator/src/main.rs" target="_blank">
+                <article class="bento-cell span-5">
+                    <div>
+                        <div class="cell-tag">NAT &amp; 4G/5G Connectivity</div>
+                        <h3>LAN automático, QUIC P2P y Relay Ed25519</h3>
+                        <p>
+                            En WiFi local el enlace es directo. En redes móviles 4G/5G o NAT simétrico que bloquean UDP,
+                            el cliente conmuta automáticamente a un <strong>HTTPS Relay autenticado con firmas Ed25519</strong>.
+                        </p>
+                    </div>
+                    <a class="file-ref" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-coordinator/src/main.rs" target="_blank">
                         crates/hivebear-coordinator/src/main.rs →
                     </a>
                 </article>
 
-                <article class="card">
-                    <div class="card-icon red">🛡️</div>
-                    <h3>4. Economía de Karma con Recibos Ed25519 y Reclamo Atómico</h3>
-                    <p>
-                        Cada cliente firma un <code>WorkReceipt</code> con su llave Ed25519 al recibir tokens.
-                        El coordinador valida firma, frescura y límites anti-colusión, y aplica una inserción atómica
-                        (<code>DashMap::entry</code>) que impide el doble reclamo concurrente, respaldado por verificación
-                        probabilística (<code>TrustVerifier</code>) y reputación.
-                    </p>
-                    <a class="code-link" href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">
-                        Leer especificación técnica KARMA_SPEC.md →
+                <article class="bento-cell span-7">
+                    <div>
+                        <div class="cell-tag">Karma Economy &amp; Security</div>
+                        <h3>Recibos Ed25519 firmados por el cliente y reclamo atómico</h3>
+                        <p>
+                            Al recibir tokens, el cliente firma un <code>WorkReceipt</code> con su llave Ed25519.
+                            El coordinador verifica firma, frescura y tope horario anti-colusión, y aplica una inserción
+                            atómica (<code>DashMap::entry</code>) que impide el doble reclamo concurrente, complementado
+                            con verificación probabilística (<code>TrustVerifier</code>).
+                        </p>
+                    </div>
+                    <a class="file-ref" href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">
+                        docs/KARMA_SPEC.md →
                     </a>
                 </article>
             </div>
@@ -654,42 +685,35 @@
     </section>
 
     <section id="arquitectura">
-        <div class="container">
-            <div class="arch-box">
-                <div class="section-head" style="margin-bottom: 0;">
-                    <div class="section-kicker">Transparencia Arquitectónica</div>
-                    <h2>Red de datos P2P con coordinación ligera de descubrimiento</h2>
-                    <p>
-                        HiveBear separa el plano de datos del plano de coordinación para funcionar con fiabilidad
-                        tanto en redes domésticas como en redes móviles restringidas.
-                    </p>
+        <div class="wrap">
+            <div class="sec-top">
+                <div>
+                    <div class="sec-num">02 / TRANSPARENCIA ARQUITECTÓNICA</div>
+                    <h2>Red de datos P2P con coordinación de descubrimiento</h2>
                 </div>
+                <p>Separación explícita entre el plano de cómputo/datos y el coordinador ligero en la nube.</p>
+            </div>
 
-                <div class="arch-layers">
-                    <div class="arch-step">
-                        <div class="arch-step-num">01 · PLANO DE DATOS P2P</div>
-                        <h4>Pesos, Activaciones y Tokens</h4>
-                        <p>
-                            Los modelos se ejecutan localmente en tu PC o Android (llama.cpp / Candle). Las activaciones
-                            y tokens viajan directamente por QUIC cifrado entre nodos siempre que la red lo permita.
-                        </p>
+            <div class="bento">
+                <div class="bento-cell span-4">
+                    <div>
+                        <div class="cell-tag">Plano 01 · Datos</div>
+                        <h3>Cómputo local y P2P</h3>
+                        <p>Los pesos corren en tu PC o Android (llama.cpp / Candle). Las activaciones y tokens viajan por QUIC cifrado entre pares.</p>
                     </div>
-                    <div class="arch-step">
-                        <div class="arch-step-num">02 · COORDINACIÓN Y SEÑALIZACIÓN</div>
-                        <h4>Descubrimiento, NAT y Ledger</h4>
-                        <p>
-                            El coordinador en la nube registra nodos activos, facilita señalización NAT, mantiene el
-                            ledger persistente de Karma y expone el relay HTTPS firmado con Ed25519 como respaldo 4G/5G.
-                        </p>
+                </div>
+                <div class="bento-cell span-4">
+                    <div>
+                        <div class="cell-tag">Plano 02 · Coordinación</div>
+                        <h3>Descubrimiento y Relay</h3>
+                        <p>El coordinador gestiona registro de nodos, señalización NAT, ledger persistente de Karma y relay HTTPS de respaldo para 4G/5G.</p>
                     </div>
-                    <div class="arch-step">
-                        <div class="arch-step-num">03 · INTEGRIDAD Y REPUTACIÓN</div>
-                        <h4>Identidad Ed25519 y Verificación</h4>
-                        <p>
-                            Cada nodo posee una identidad criptográfica única. Los recibos autentican la entrega
-                            reconocida por el cliente, mientras los topes horarios y <code>TrustVerifier</code>
-                            mitigan abusos y salidas corruptas.
-                        </p>
+                </div>
+                <div class="bento-cell span-4">
+                    <div>
+                        <div class="cell-tag">Plano 03 · Integridad</div>
+                        <h3>Ed25519 y Reputación</h3>
+                        <p>Identidad criptográfica por nodo, reclamo atómico sin TOCTOU, límites horarios por par y verificación probabilística de salidas.</p>
                     </div>
                 </div>
             </div>
@@ -697,50 +721,49 @@
     </section>
 
     <section id="auditoria">
-        <div class="container">
-            <div class="section-head">
-                <div class="section-kicker">Verificable en Código</div>
-                <h2>Matriz de capacidades implementadas y probadas</h2>
-                <p>
-                    Sin promesas opacas: cada componente clave enlaza a su implementación real en Rust
-                    y se valida automáticamente en GitHub Actions (Linux, macOS, Windows, WASM y ARM).
-                </p>
+        <div class="wrap">
+            <div class="sec-top">
+                <div>
+                    <div class="sec-num">03 / MATRIZ AUDITABLE</div>
+                    <h2>Estado técnico verificado en v0.2.46</h2>
+                </div>
+                <p>Compilación multiplataforma, tests automatizados, <code>clippy -D warnings</code> y <code>cargo deny</code> en cada commit.</p>
             </div>
 
-            <div class="table-wrap">
-                <table>
+            <div style="overflow-x: auto;">
+                <table class="audit-table">
                     <thead>
                         <tr>
-                            <th>Capacidad</th>
-                            <th>Estado en v0.2.46</th>
-                            <th>Implementación Verificable</th>
+                            <th>Módulo</th>
+                            <th>Estado</th>
+                            <th>Evidencia en el Repositorio</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td><strong>Inferencia por capas (Pipeline)</strong></td>
-                            <td><span class="pill-ok">Implementado y Probado</span></td>
-                            <td><code>InferencePlan</code> + <code>MeshPipelineHandler</code> en <code>hivebear-mesh</code></td>
+                            <td><strong>Planificador por Capas</strong></td>
+                            <td><span class="status-chip">VERIFICADO</span></td>
+                            <td><code>InferencePlan</code> + <code>MeshPipelineHandler</code> (<code>hivebear-mesh</code>)</td>
                         </tr>
                         <tr>
-                            <td><strong>Recuperación automática + Checkpoints</strong></td>
-                            <td><span class="pill-ok">Implementado y Probado</span></td>
-                            <td><code>CheckpointStore</code> por <code>(token, capa)</code> + <code>PipelineRecoveryCoordinator</code></td>
+                            <td><strong>Recuperación con Checkpoints</strong></td>
+                            <td><span class="status-chip">VERIFICADO</span></td>
+                            <td><code>CheckpointStore</code> + <code>PipelineRecoveryCoordinator</code> + test de failover</td>
                         </tr>
                         <tr>
-                            <td><strong>Conectividad PC ↔ Android ↔ Termux</strong></td>
-                            <td><span class="pill-ok">Operativo LAN + 4G/5G</span></td>
+                            <td><strong>Conectividad LAN + 4G/5G</strong></td>
+                            <td><span class="status-chip">OPERATIVO</span></td>
                             <td>Descubrimiento LAN + QUIC/STUN + HTTPS Relay firmado con Ed25519</td>
                         </tr>
                         <tr>
-                            <td><strong>Recibos Karma anti-replay atómico</strong></td>
-                            <td><span class="pill-ok">Atómico (0 TOCTOU)</span></td>
-                            <td><code>WorkReceipt</code> Ed25519 + <code>DashMap::entry</code> + test multi-hilo de 16 reclamos</td>
+                            <td><strong>Reclamo Atómico de Karma</strong></td>
+                            <td><span class="status-chip">0 TOCTOU</span></td>
+                            <td><code>DashMap::entry</code> + test multi-hilo de 16 reclamos simultáneos</td>
                         </tr>
                         <tr>
-                            <td><strong>Versionado y Auditoría CI</strong></td>
-                            <td><span class="pill-ok">Alineado v0.2.46</span></td>
-                            <td>Validación automática de versiones, <code>cargo deny</code>, <code>clippy -D warnings</code> y <code>npm audit</code></td>
+                            <td><strong>Alineación de Versiones CI</strong></td>
+                            <td><span class="status-chip">v0.2.46</span></td>
+                            <td>Validación automática en CI de <code>Cargo.toml</code>, <code>package.json</code> y <code>tauri.conf.json</code></td>
                         </tr>
                     </tbody>
                 </table>
@@ -749,87 +772,216 @@
     </section>
 
     <section id="descargas">
-        <div class="container">
-            <div class="section-head">
-                <div class="section-kicker">Descargas Oficiales · v0.2.46</div>
-                <h2>Instala HiveBear en tu PC, móvil Android o Termux</h2>
-                <p>
-                    Todos los instaladores se compilan directamente desde este repositorio mediante GitHub Actions.
-                </p>
+        <div class="wrap">
+            <div class="sec-top">
+                <div>
+                    <div class="sec-num">04 / DESCARGAS · v0.2.46</div>
+                    <h2>Instala en PC, Android nativo o Termux</h2>
+                </div>
+                <p>Binarios compilados directamente desde el código fuente mediante GitHub Actions.</p>
             </div>
 
             <div class="dl-grid">
-                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64-setup.exe">
+                <a class="dl-item" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64-setup.exe">
                     <div>
-                        <div class="dl-title">Windows (x64)</div>
-                        <div class="dl-meta">HiveBear-x64-setup.exe</div>
+                        <div class="dl-name">Windows x64</div>
+                        <div class="dl-file">HiveBear-x64-setup.exe</div>
                     </div>
-                    <span class="code-link">Descargar instalador →</span>
+                    <span class="file-ref">Descargar →</span>
                 </a>
-
-                <a class="dl-card highlight" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk">
+                <a class="dl-item featured" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk">
                     <div>
-                        <div class="dl-title">Android ARM64 (Recomendado)</div>
-                        <div class="dl-meta">HiveBear-arm64.apk · WiFi + 4G/5G</div>
+                        <div class="dl-name">Android ARM64 (Recomendado)</div>
+                        <div class="dl-file">HiveBear-arm64.apk · WiFi + 4G/5G</div>
                     </div>
-                    <span class="code-link" style="color: var(--accent-red-light);">Descargar APK →</span>
+                    <span class="file-ref" style="color: var(--amber);">Descargar APK →</span>
                 </a>
-
-                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.dmg">
+                <a class="dl-item" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.dmg">
                     <div>
-                        <div class="dl-title">macOS (Apple Silicon / Intel)</div>
-                        <div class="dl-meta">HiveBear.dmg</div>
+                        <div class="dl-name">macOS Universal</div>
+                        <div class="dl-file">HiveBear.dmg</div>
                     </div>
-                    <span class="code-link">Descargar DMG →</span>
+                    <span class="file-ref">Descargar →</span>
                 </a>
-
-                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x86_64.AppImage">
+                <a class="dl-item" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x86_64.AppImage">
                     <div>
-                        <div class="dl-title">Linux (AppImage)</div>
-                        <div class="dl-meta">HiveBear-x86_64.AppImage</div>
+                        <div class="dl-name">Linux x86_64</div>
+                        <div class="dl-file">HiveBear-x86_64.AppImage</div>
                     </div>
-                    <span class="code-link">Descargar AppImage →</span>
+                    <span class="file-ref">Descargar →</span>
                 </a>
-
-                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.apk">
+                <a class="dl-item" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.apk">
                     <div>
-                        <div class="dl-title">Android Universal</div>
-                        <div class="dl-meta">HiveBear.apk · Multi-ABI</div>
+                        <div class="dl-name">Android Universal</div>
+                        <div class="dl-file">HiveBear.apk · Multi-ABI</div>
                     </div>
-                    <span class="code-link">Descargar APK Universal →</span>
+                    <span class="file-ref">Descargar →</span>
                 </a>
-
-                <a class="dl-card" href="https://github.com/kuromi04/TermuxHiveBear" target="_blank">
+                <a class="dl-item" href="https://github.com/kuromi04/TermuxHiveBear" target="_blank">
                     <div>
-                        <div class="dl-title">Termux CLI (Android)</div>
-                        <div class="dl-meta">kuromi04/TermuxHiveBear</div>
+                        <div class="dl-name">Termux CLI</div>
+                        <div class="dl-file">kuromi04/TermuxHiveBear</div>
                     </div>
-                    <span class="code-link">Abrir repositorio Termux →</span>
+                    <span class="file-ref">Abrir repo →</span>
                 </a>
             </div>
 
-            <div class="cmd-box">
-                <span class="cmd-label">Instalación rápida CLI (Linux / macOS):</span>
-                curl -fsSL https://raw.githubusercontent.com/kuromi04/HiveBear/main/install.sh | bash
+            <div class="cli-bar">
+                <span>CLI Linux / macOS:</span>
+                <strong>curl -fsSL https://raw.githubusercontent.com/kuromi04/HiveBear/main/install.sh | bash</strong>
             </div>
         </div>
     </section>
 </main>
 
 <footer>
-    <div class="container footer-inner">
-        <div>
-            <strong>HiveBear v0.2.46</strong> · Mantenido por <a href="https://github.com/kuromi04" target="_blank" style="color: var(--accent-blue-light);">@kuromi04</a> · Licencia MIT
-        </div>
-        <div class="footer-links">
+    <div class="wrap foot-row">
+        <div>HIVEBEAR v0.2.46 · @kuromi04 · MIT License</div>
+        <div class="foot-links">
             <a href="how-it-works.html">Cómo Funciona</a>
             <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">KARMA_SPEC.md</a>
-            <a href="https://github.com/kuromi04/HiveBear/blob/main/SECURITY.md" target="_blank">Seguridad</a>
-            <a href="https://34-63-209-220.sslip.io/dashboard" target="_blank">Dashboard Red</a>
+            <a href="https://github.com/kuromi04/HiveBear/blob/main/SECURITY.md" target="_blank">SECURITY.md</a>
+            <a href="https://34-63-209-220.sslip.io/dashboard" target="_blank">Dashboard</a>
             <a href="https://github.com/kuromi04/HiveBear" target="_blank">GitHub</a>
         </div>
     </div>
 </footer>
+
+<script>
+(() => {
+    const canvas = document.getElementById('meshGraph');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('graphStatus');
+    const simBtn = document.getElementById('simFailBtn');
+
+    let w = 0, h = 0, t = 0;
+    let failed = false;
+    let recovered = false;
+
+    const nodes = [
+        { id: 'client',  label: 'Android 4G',  rx: 0.16, ry: 0.50, role: 'client' },
+        { id: 'stage1',  label: 'PC · L0..12', rx: 0.48, ry: 0.28, role: 'worker' },
+        { id: 'stage2',  label: 'PC · L12..24',rx: 0.80, ry: 0.34, role: 'worker' },
+        { id: 'standby', label: 'Standby · L12..24', rx: 0.78, ry: 0.74, role: 'standby' },
+        { id: 'coord',   label: 'Coordinator', rx: 0.44, ry: 0.78, role: 'coord' }
+    ];
+
+    function resize() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        w = rect.width;
+        h = rect.height;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    simBtn.addEventListener('click', () => {
+        if (!failed) {
+            failed = true;
+            recovered = false;
+            statusEl.style.color = '#fb7185';
+            statusEl.textContent = '✕ PC · L12..24 caído · restaurando checkpoint...';
+            simBtn.textContent = 'Reasignando...';
+            setTimeout(() => {
+                recovered = true;
+                statusEl.style.color = '#f59e0b';
+                statusEl.textContent = '↻ Standby promovido · inferencia reanudada';
+                simBtn.textContent = 'Restablecer topología';
+            }, 950);
+        } else {
+            failed = false;
+            recovered = false;
+            statusEl.style.color = '#10b981';
+            statusEl.textContent = '● Pipeline activo · capas 0..12 → 12..24';
+            simBtn.textContent = 'Simular caída de nodo';
+        }
+    });
+
+    function pos(n, idx) {
+        const driftX = Math.sin(t * 0.015 + idx * 1.7) * 5;
+        const driftY = Math.cos(t * 0.013 + idx * 1.3) * 5;
+        return { x: n.rx * w + driftX, y: n.ry * h + driftY };
+    }
+
+    function drawEdge(a, b, color, dashed, pulseSpeed) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = dashed ? 1 : 1.5;
+        if (dashed) ctx.setLineDash([4, 4]);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.restore();
+
+        if (pulseSpeed > 0) {
+            const p = (t * pulseSpeed) % 1;
+            const px = a.x + (b.x - a.x) * p;
+            const py = a.y + (b.y - a.y) * p;
+            ctx.beginPath();
+            ctx.fillStyle = color;
+            ctx.arc(px, py, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function frame() {
+        t += 1;
+        ctx.clearRect(0, 0, w, h);
+
+        const pts = nodes.map((n, i) => pos(n, i));
+        const [client, s1, s2, standby, coord] = pts;
+
+        // Signaling edges (subtle)
+        drawEdge(client, coord, 'rgba(161, 161, 170, 0.22)', true, 0);
+        drawEdge(s1, coord, 'rgba(161, 161, 170, 0.22)', true, 0);
+        drawEdge(standby, coord, 'rgba(161, 161, 170, 0.22)', true, 0);
+
+        // Active data pipeline
+        drawEdge(client, s1, '#10b981', false, 0.014);
+        if (!failed) {
+            drawEdge(s1, s2, '#f59e0b', false, 0.014);
+            drawEdge(s2, client, 'rgba(16, 185, 129, 0.45)', true, 0.011);
+        } else if (!recovered) {
+            drawEdge(s1, s2, 'rgba(251, 113, 133, 0.45)', true, 0);
+        } else {
+            drawEdge(s1, standby, '#f59e0b', false, 0.016);
+            drawEdge(standby, client, 'rgba(245, 158, 11, 0.55)', true, 0.012);
+        }
+
+        // Nodes
+        nodes.forEach((n, i) => {
+            const p = pts[i];
+            let color = '#10b981';
+            if (n.id === 'coord') color = '#a1a1aa';
+            if (n.id === 'standby') color = recovered ? '#f59e0b' : '#52525b';
+            if (n.id === 'stage2' && failed) color = '#fb7185';
+            if (n.id === 'stage1') color = '#f59e0b';
+
+            ctx.beginPath();
+            ctx.fillStyle = '#09090b';
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = '500 11px "IBM Plex Mono", monospace';
+            ctx.fillStyle = '#e4e4e7';
+            ctx.textAlign = 'center';
+            ctx.fillText(n.label, p.x, p.y + 21);
+        });
+
+        requestAnimationFrame(frame);
+    }
+
+    frame();
+})();
+</script>
 
 </body>
 </html>
