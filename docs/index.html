@@ -3,53 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HiveBear - Red de Datos P2P con Coordinación de Descubrimiento por @kuromi04</title>
-    <meta name="description" content="HiveBear es una red P2P colaborativa de IA escrita en Rust. Inferencia distribuida, privacidad total QUIC, sistema de Karma justo y compatibilidad nativa con Windows, Mac, Linux y Android Termux.">
-    
-    <!-- Google Fonts -->
+    <title>HiveBear v0.2.46 — Red de Datos P2P de IA en Rust (PC, Android y Termux)</title>
+    <meta name="description" content="HiveBear es una red de datos P2P en Rust con coordinación ligera de descubrimiento: inferencia distribuida por capas, recuperación automática con checkpoints, conectividad 4G/5G con HTTPS Relay Ed25519 y economía de Karma auditable.">
+    <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     <style>
         :root {
-            /* Vercel / Stripe Inspired Obsidian & Glass Palette */
-            --bg-base: #080a10;
-            --bg-surface: #0d101a;
-            --bg-surface-elevated: #131726;
-            --bg-card: rgba(15, 20, 32, 0.65);
-            --bg-card-hover: rgba(22, 29, 46, 0.85);
-            
-            --border-subtle: rgba(255, 255, 255, 0.08);
-            --border-hover: rgba(0, 245, 212, 0.35);
-            --border-glow: rgba(0, 245, 212, 0.5);
-            
-            --text-main: #f3f5f9;
-            --text-secondary: #94a0b8;
-            --text-muted: #64748b;
-            
-            --cyan: #00f5d4;
-            --cyan-glow: rgba(0, 245, 212, 0.25);
-            --cyan-dark: #00bfa5;
-            
-            --emerald: #10b981;
-            --emerald-glow: rgba(16, 185, 129, 0.25);
-            
-            --magenta: #f72585;
-            --magenta-glow: rgba(247, 37, 133, 0.25);
-            
-            --purple: #7209b7;
-            --blue: #3b82f6;
-            
-            --radius-sm: 8px;
-            --radius-md: 14px;
-            --radius-lg: 24px;
-            --radius-full: 9999px;
-            
-            --shadow-glass: 0 10px 30px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-            --shadow-glow: 0 0 35px -5px rgba(0, 245, 212, 0.2);
-            
-            --transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            --bg-base: #060913;
+            --bg-surface: #0d1425;
+            --bg-card: rgba(17, 25, 45, 0.72);
+            --border-subtle: rgba(148, 163, 184, 0.14);
+            --border-glow: rgba(59, 130, 246, 0.35);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-blue-light: #60a5fa;
+            --accent-red: #ef4444;
+            --accent-red-light: #f87171;
+            --accent-green: #22c55e;
+            --radius: 16px;
         }
 
         * {
@@ -63,1904 +37,799 @@
         }
 
         body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             background-color: var(--bg-base);
-            color: var(--text-main);
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            line-height: 1.6;
+            color: var(--text-primary);
+            line-height: 1.65;
             overflow-x: hidden;
-            -webkit-font-smoothing: antialiased;
+            background-image:
+                radial-gradient(circle at 12% 10%, rgba(59, 130, 246, 0.16), transparent 36%),
+                radial-gradient(circle at 88% 14%, rgba(239, 68, 68, 0.13), transparent 36%),
+                radial-gradient(circle at 50% 85%, rgba(59, 130, 246, 0.08), transparent 45%);
         }
 
-        /* Ambient Background */
-        .ambient-background {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            pointer-events: none;
-            z-index: 0;
-            background-image: 
-                radial-gradient(circle at 50% 0%, rgba(0, 245, 212, 0.08) 0%, transparent 50%),
-                radial-gradient(circle at 85% 30%, rgba(247, 37, 133, 0.05) 0%, transparent 45%),
-                radial-gradient(circle at 15% 70%, rgba(59, 130, 246, 0.06) 0%, transparent 50%),
-                linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-            background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+        a {
+            color: inherit;
+            text-decoration: none;
         }
 
         .container {
-            width: 100%;
-            max-width: 1200px;
+            max-width: 1140px;
             margin: 0 auto;
-            padding: 0 1.5rem;
-            position: relative;
-            z-index: 1;
+            padding: 0 24px;
         }
 
-        .gradient-title {
-            background: linear-gradient(135deg, #ffffff 30%, var(--cyan) 90%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .live-pulse {
-            display: inline-block;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: var(--emerald);
-            box-shadow: 0 0 10px var(--emerald);
-            animation: pulse-ring 2s infinite;
-        }
-
-        @keyframes pulse-ring {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-        }
-
-        /* Navbar Layout - Clean & Non-Overlapping */
-        .navbar {
+        /* Navbar */
+        header {
             position: sticky;
             top: 0;
-            width: 100%;
-            background: rgba(8, 10, 16, 0.85);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
+            z-index: 50;
+            backdrop-filter: blur(14px);
+            background: rgba(6, 9, 19, 0.78);
             border-bottom: 1px solid var(--border-subtle);
-            z-index: 100;
-            transition: var(--transition);
         }
 
-        .nav-inner {
+        .nav {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            height: 76px;
-            gap: 1rem;
+            height: 70px;
+            gap: 16px;
         }
 
-        .nav-brand {
+        .brand {
             display: flex;
             align-items: center;
-            gap: 0.75rem;
-            text-decoration: none;
-            color: #fff;
-            flex-shrink: 0;
-        }
-
-        .nav-brand-logo-img {
-            width: 40px;
-            height: 40px;
-            border-radius: var(--radius-sm);
-            border: 1px solid rgba(0, 245, 212, 0.4);
-            box-shadow: 0 0 15px var(--cyan-glow);
-            object-fit: cover;
-        }
-
-        .nav-brand-title {
+            gap: 12px;
             font-weight: 800;
-            font-size: 1.25rem;
-            letter-spacing: -0.5px;
-            color: #fff;
+            font-size: 1.15rem;
+            letter-spacing: -0.02em;
         }
 
-        .nav-badges {
-            display: flex;
-            align-items: center;
-            gap: 0.4rem;
+        .brand img {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
         }
 
-        .author-pill {
-            font-size: 0.7rem;
-            font-weight: 700;
-            background: rgba(247, 37, 133, 0.12);
-            color: var(--magenta);
-            border: 1px solid rgba(247, 37, 133, 0.3);
-            padding: 0.15rem 0.5rem;
-            border-radius: var(--radius-full);
+        .badge-ver {
             font-family: 'JetBrains Mono', monospace;
-            text-decoration: none;
-            transition: var(--transition);
-        }
-
-        .author-pill:hover {
-            background: rgba(247, 37, 133, 0.25);
-            box-shadow: 0 0 12px var(--magenta-glow);
-        }
-
-        .version-pill {
-            font-size: 0.7rem;
+            font-size: 0.72rem;
             font-weight: 600;
-            color: var(--cyan);
-            background: rgba(0, 245, 212, 0.1);
-            border: 1px solid rgba(0, 245, 212, 0.3);
-            padding: 0.15rem 0.45rem;
-            border-radius: var(--radius-full);
-            font-family: 'JetBrains Mono', monospace;
-            display: flex;
-            align-items: center;
-            gap: 0.35rem;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(59, 130, 246, 0.15);
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            color: var(--accent-blue-light);
         }
 
         .nav-links {
             display: flex;
             align-items: center;
-            gap: 1.25rem;
-            flex-shrink: 1;
-            min-width: 0;
-        }
-
-        .nav-links a {
+            gap: 22px;
+            font-size: 0.92rem;
             color: var(--text-secondary);
-            text-decoration: none;
-            font-size: 0.88rem;
-            font-weight: 500;
-            white-space: nowrap;
-            transition: var(--transition);
         }
 
         .nav-links a:hover {
-            color: #fff;
-        }
-
-        .nav-termux-btn {
-            color: var(--emerald) !important;
-            font-weight: 700 !important;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            background: rgba(16, 185, 129, 0.12);
-            border: 1px solid rgba(16, 185, 129, 0.35);
-            padding: 0.3rem 0.75rem;
-            border-radius: var(--radius-full);
-            transition: var(--transition);
-        }
-
-        .nav-termux-btn:hover {
-            background: rgba(16, 185, 129, 0.25);
-            border-color: var(--emerald);
-            box-shadow: 0 0 15px var(--emerald-glow);
-            color: #fff !important;
-        }
-
-        .termux-nav-icon {
-            width: 16px;
-            height: 16px;
-            border-radius: 3px;
-            object-fit: contain;
+            color: var(--text-primary);
         }
 
         .nav-cta {
-            display: flex;
-            align-items: center;
-            flex-shrink: 0;
-        }
-
-        .btn-nav {
-            background: var(--cyan);
-            color: #05070c;
-            font-weight: 700;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-weight: 600;
             font-size: 0.88rem;
-            padding: 0.55rem 1.15rem;
-            border-radius: var(--radius-full);
-            text-decoration: none;
-            transition: var(--transition);
-            box-shadow: 0 0 20px var(--cyan-glow);
-            display: inline-flex;
-            align-items: center;
-            gap: 0.45rem;
-            white-space: nowrap;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-red));
+            color: #fff !important;
+            transition: transform 0.18s ease, opacity 0.18s ease;
         }
 
-        .btn-nav:hover {
-            transform: translateY(-2px);
-            background: #26ffdd;
-            box-shadow: 0 0 30px rgba(0, 245, 212, 0.4);
+        .nav-cta:hover {
+            transform: translateY(-1px);
+            opacity: 0.94;
         }
 
-        /* Hero Section */
-        .hero-section {
-            padding: 5rem 0 3.5rem;
+        /* Hero */
+        .hero {
+            padding: 84px 0 64px;
             text-align: center;
         }
 
-        .announcement-banner {
+        .hero-pill {
             display: inline-flex;
             align-items: center;
-            gap: 0.6rem;
-            background: rgba(18, 24, 38, 0.8);
-            border: 1px solid var(--border-subtle);
-            padding: 0.4rem 1.1rem;
-            border-radius: var(--radius-full);
-            font-size: 0.85rem;
-            color: var(--text-secondary);
-            margin-bottom: 2rem;
-            backdrop-filter: blur(10px);
-            transition: var(--transition);
-            text-decoration: none;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.32);
+            color: var(--accent-red-light);
+            font-size: 0.82rem;
+            font-weight: 600;
+            margin-bottom: 24px;
         }
 
-        .announcement-banner:hover {
-            border-color: var(--cyan);
-            box-shadow: 0 0 20px var(--cyan-glow);
-            color: #fff;
-        }
-
-        .hero-title {
-            font-size: clamp(2.3rem, 5vw, 4.2rem);
+        .hero h1 {
+            font-size: clamp(2.2rem, 5vw, 3.8rem);
             font-weight: 800;
-            line-height: 1.1;
             letter-spacing: -0.03em;
-            margin-bottom: 1.5rem;
-            max-width: 950px;
-            margin-left: auto;
-            margin-right: auto;
+            line-height: 1.12;
+            max-width: 900px;
+            margin: 0 auto 20px;
         }
 
-        .hero-subtitle {
-            font-size: clamp(1rem, 2vw, 1.25rem);
+        .gradient-text {
+            background: linear-gradient(100deg, var(--accent-blue-light) 0%, #93c5fd 42%, var(--accent-red-light) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-sub {
+            max-width: 740px;
+            margin: 0 auto 36px;
+            font-size: 1.1rem;
             color: var(--text-secondary);
-            max-width: 780px;
-            margin: 0 auto 2.5rem;
-            line-height: 1.7;
-            font-weight: 400;
         }
 
         .hero-actions {
             display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 1.25rem;
             flex-wrap: wrap;
-            margin-bottom: 3.5rem;
+            justify-content: center;
+            gap: 14px;
+            margin-bottom: 48px;
         }
 
-        .btn-hero-primary {
-            background: linear-gradient(135deg, var(--cyan), var(--cyan-dark));
-            color: #04060a;
-            font-weight: 800;
-            font-size: 1.05rem;
-            padding: 0.95rem 2.2rem;
-            border-radius: var(--radius-full);
-            text-decoration: none;
-            transition: var(--transition);
-            box-shadow: 0 0 35px var(--cyan-glow);
+        .btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 0.65rem;
-            border: none;
-            cursor: pointer;
-        }
-
-        .btn-hero-primary:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 0 50px rgba(0, 245, 212, 0.5);
-            filter: brightness(1.1);
-        }
-
-        .btn-hero-termux {
-            background: rgba(16, 185, 129, 0.15);
-            color: #10b981;
-            border: 1px solid rgba(16, 185, 129, 0.4);
-            font-weight: 700;
-            font-size: 1.05rem;
-            padding: 0.95rem 2rem;
-            border-radius: var(--radius-full);
-            text-decoration: none;
-            transition: var(--transition);
-            backdrop-filter: blur(10px);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.65rem;
-        }
-
-        .btn-hero-termux:hover {
-            background: rgba(16, 185, 129, 0.3);
-            border-color: var(--emerald);
-            color: #fff;
-            box-shadow: 0 0 25px var(--emerald-glow);
-            transform: translateY(-2px);
-        }
-
-        .btn-hero-secondary {
-            background: rgba(255, 255, 255, 0.05);
-            color: var(--text-main);
-            border: 1px solid var(--border-subtle);
+            gap: 8px;
+            padding: 13px 24px;
+            border-radius: 12px;
             font-weight: 600;
-            font-size: 1.05rem;
-            padding: 0.95rem 2rem;
-            border-radius: var(--radius-full);
-            text-decoration: none;
-            transition: var(--transition);
-            backdrop-filter: blur(10px);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.6rem;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
         }
 
-        .btn-hero-secondary:hover {
-            background: rgba(255, 255, 255, 0.1);
-            border-color: rgba(255, 255, 255, 0.2);
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-blue), #2563eb 55%, var(--accent-red));
+            color: #fff;
+            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.25);
+        }
+
+        .btn-primary:hover {
             transform: translateY(-2px);
+            box-shadow: 0 14px 36px rgba(239, 68, 68, 0.28);
         }
 
-        /* Hero Banner Showcase Frame */
-        .hero-banner-container {
-            max-width: 980px;
-            margin: 0 auto 3rem;
-            border-radius: var(--radius-lg);
-            border: 1px solid rgba(0, 245, 212, 0.35);
-            background: rgba(13, 16, 26, 0.9);
-            box-shadow: var(--shadow-glass), 0 0 45px rgba(0, 245, 212, 0.2);
-            overflow: hidden;
-            position: relative;
-            transition: var(--transition);
-        }
-
-        .hero-banner-container:hover {
-            border-color: var(--cyan);
-            box-shadow: var(--shadow-glass), 0 0 60px rgba(0, 245, 212, 0.35);
-            transform: translateY(-3px);
-        }
-
-        .hero-banner-img {
-            width: 100%;
-            height: auto;
-            display: block;
-            object-fit: cover;
-        }
-
-        .banner-overlay-bar {
-            background: rgba(8, 10, 16, 0.85);
-            backdrop-filter: blur(12px);
-            padding: 0.85rem 1.5rem;
-            border-top: 1px solid var(--border-subtle);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.82rem;
-            color: var(--text-secondary);
-        }
-
-        /* Termux Origin Showcase Hero Banner */
-        .termux-origin-card {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(13, 16, 26, 0.95));
-            border: 2px solid rgba(16, 185, 129, 0.4);
-            border-radius: var(--radius-lg);
-            padding: 3rem 2.5rem;
-            margin: 4rem 0;
-            backdrop-filter: blur(20px);
-            box-shadow: 0 0 45px rgba(16, 185, 129, 0.18);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .termux-badge-origin {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            background: rgba(16, 185, 129, 0.2);
-            color: var(--emerald);
-            border: 1px solid rgba(16, 185, 129, 0.5);
-            padding: 0.3rem 0.9rem;
-            border-radius: var(--radius-full);
-            font-size: 0.78rem;
-            font-weight: 800;
-            font-family: 'JetBrains Mono', monospace;
-            margin-bottom: 1.25rem;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        .termux-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 2.5rem;
-            align-items: center;
-        }
-
-        .termux-title {
-            font-size: clamp(1.5rem, 3vw, 2rem);
-            font-weight: 800;
-            color: #fff;
-            margin-bottom: 1rem;
-            line-height: 1.25;
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-        }
-
-        .termux-desc {
-            font-size: 1rem;
-            color: var(--text-secondary);
-            line-height: 1.7;
-            margin-bottom: 1.75rem;
-        }
-
-        .termux-cta-box {
-            display: flex;
-            gap: 1rem;
-            flex-wrap: wrap;
-        }
-
-        .btn-termux-repo {
-            background: var(--emerald);
-            color: #04060a;
-            font-weight: 800;
-            font-size: 1rem;
-            padding: 0.85rem 1.8rem;
-            border-radius: var(--radius-full);
-            text-decoration: none;
-            transition: var(--transition);
-            box-shadow: 0 0 25px var(--emerald-glow);
-            display: inline-flex;
-            align-items: center;
-            gap: 0.65rem;
-        }
-
-        .btn-termux-repo:hover {
-            transform: translateY(-2px);
-            background: #20e0a0;
-            box-shadow: 0 0 35px rgba(16, 185, 129, 0.45);
-        }
-
-        .termux-code-widget {
-            background: #06080f;
-            border: 1px solid rgba(16, 185, 129, 0.35);
-            border-radius: var(--radius-md);
-            padding: 1.5rem;
-            font-family: 'JetBrains Mono', monospace;
-        }
-
-        .termux-widget-header {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            color: var(--emerald);
-            font-size: 0.85rem;
-            font-weight: 700;
-            margin-bottom: 1rem;
-            border-bottom: 1px solid var(--border-subtle);
-            padding-bottom: 0.5rem;
-        }
-
-        /* Live Terminal Showcase Mockup */
-        .terminal-showcase {
-            background: var(--bg-surface);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            box-shadow: var(--shadow-glass), var(--shadow-glow);
-            overflow: hidden;
-            max-width: 980px;
-            margin: 0 auto;
-            text-align: left;
-            position: relative;
-        }
-
-        .terminal-bar {
-            background: rgba(13, 16, 26, 0.95);
-            padding: 0.85rem 1.25rem;
-            border-bottom: 1px solid var(--border-subtle);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .terminal-dots {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-        }
-
-        .dot-red { background-color: #ef4444; }
-        .dot-yellow { background-color: #f59e0b; }
-        .dot-green { background-color: #10b981; }
-
-        .terminal-tabs {
-            display: flex;
-            gap: 0.5rem;
-        }
-
-        .terminal-tab-btn {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.78rem;
-            background: transparent;
-            color: var(--text-muted);
-            border: none;
-            padding: 0.35rem 0.85rem;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            transition: var(--transition);
-        }
-
-        .terminal-tab-btn.active {
-            background: rgba(255, 255, 255, 0.08);
-            color: var(--cyan);
-            font-weight: 600;
-        }
-
-        .terminal-body {
-            padding: 1.75rem 2rem;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.9rem;
-            line-height: 1.7;
-            color: #d1d5db;
-            background: #090c14;
-            overflow-x: auto;
-        }
-
-        .t-cyan { color: var(--cyan); }
-        .t-green { color: var(--emerald); }
-        .t-magenta { color: var(--magenta); }
-        .t-yellow { color: #f59e0b; }
-        .t-dim { color: #4b5563; }
-        .t-bold { font-weight: 700; color: #fff; }
-
-        /* App Reference Screenshots Showcase Grid */
-        .app-previews-section {
-            margin: 5rem 0;
-            text-align: center;
-        }
-
-        .app-previews-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 1.5rem;
-            margin-top: 2.5rem;
-        }
-
-        .app-preview-card {
+        .btn-secondary {
             background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            padding: 1.5rem;
-            backdrop-filter: blur(16px);
-            transition: var(--transition);
-            text-align: center;
+            border-color: var(--border-subtle);
+            color: var(--text-primary);
         }
 
-        .app-preview-card:hover {
-            border-color: var(--cyan);
-            transform: translateY(-5px);
-            box-shadow: 0 15px 30px rgba(0, 245, 212, 0.15);
-        }
-
-        .app-preview-img-wrapper {
-            background: #060810;
-            border-radius: var(--radius-md);
-            overflow: hidden;
-            border: 1px solid var(--border-subtle);
-            margin-bottom: 1.25rem;
-            height: 220px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .app-preview-img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-        }
-
-        .app-preview-title {
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: #fff;
-            margin-bottom: 0.35rem;
-        }
-
-        .app-preview-desc {
-            font-size: 0.85rem;
-            color: var(--text-secondary);
-        }
-
-        /* Stats Strip */
-        .stats-strip {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 1.5rem;
-            margin: 5rem 0;
-        }
-
-        .stat-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            padding: 1.75rem 1.5rem;
-            border-radius: var(--radius-md);
-            backdrop-filter: blur(12px);
-            text-align: center;
-            transition: var(--transition);
-        }
-
-        .stat-card:hover {
-            border-color: var(--border-hover);
-            transform: translateY(-4px);
-            box-shadow: 0 10px 25px -5px rgba(0, 245, 212, 0.15);
-        }
-
-        .stat-value {
-            font-size: 2.4rem;
-            font-weight: 800;
-            color: #fff;
-            letter-spacing: -1px;
-            margin-bottom: 0.25rem;
-        }
-
-        .stat-label {
-            font-size: 0.88rem;
-            color: var(--text-secondary);
-            font-weight: 500;
-        }
-
-        /* Section Titles */
-        .section-header {
-            text-align: center;
-            max-width: 720px;
-            margin: 0 auto 3.5rem;
-        }
-
-        .section-tag {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.8rem;
-            font-weight: 700;
-            color: var(--cyan);
-            text-transform: uppercase;
-            letter-spacing: 0.1em;
-            margin-bottom: 0.75rem;
-            display: block;
-        }
-
-        .section-title {
-            font-size: clamp(1.8rem, 3.5vw, 2.8rem);
-            font-weight: 800;
-            letter-spacing: -0.02em;
-            line-height: 1.2;
-            margin-bottom: 1rem;
-        }
-
-        .section-subtitle {
-            font-size: 1.05rem;
-            color: var(--text-secondary);
-            line-height: 1.6;
-        }
-
-        /* Bento Grid Showcase */
-        .bento-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 1.5rem;
-            margin-bottom: 6rem;
-        }
-
-        .bento-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            padding: 2.25rem;
-            backdrop-filter: blur(16px);
-            transition: var(--transition);
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .bento-card:hover {
-            background: var(--bg-card-hover);
-            border-color: var(--border-hover);
-            transform: translateY(-5px);
-            box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.6), 0 0 25px var(--cyan-glow);
-        }
-
-        .bento-card-2x {
-            grid-column: span 2;
-        }
-
-        .bento-icon {
-            width: 48px;
-            height: 48px;
-            border-radius: var(--radius-md);
-            background: rgba(0, 245, 212, 0.1);
-            border: 1px solid rgba(0, 245, 212, 0.25);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.4rem;
-            margin-bottom: 1.5rem;
-            color: var(--cyan);
-        }
-
-        .bento-icon-magenta {
-            background: rgba(247, 37, 133, 0.1);
-            border-color: rgba(247, 37, 133, 0.25);
-            color: var(--magenta);
-        }
-
-        .bento-icon-blue {
+        .btn-secondary:hover {
+            border-color: var(--accent-blue);
             background: rgba(59, 130, 246, 0.1);
-            border-color: rgba(59, 130, 246, 0.25);
-            color: var(--blue);
         }
 
-        .bento-title {
+        /* Metrics bar */
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-top: 12px;
+        }
+
+        .metric-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius);
+            padding: 20px;
+            text-align: left;
+        }
+
+        .metric-value {
+            font-family: 'JetBrains Mono', monospace;
             font-size: 1.35rem;
             font-weight: 700;
-            color: #fff;
-            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+            margin-bottom: 4px;
         }
 
-        .bento-desc {
-            font-size: 0.95rem;
+        .metric-label {
+            font-size: 0.84rem;
             color: var(--text-secondary);
-            line-height: 1.65;
         }
 
-        .bento-visual {
-            margin-top: 1.75rem;
-            background: rgba(9, 12, 20, 0.8);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-md);
-            padding: 1rem;
+        /* Sections */
+        section {
+            padding: 72px 0;
+        }
+
+        .section-head {
+            max-width: 720px;
+            margin-bottom: 42px;
+        }
+
+        .section-kicker {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.82rem;
-            color: var(--text-secondary);
-            word-break: break-all;
-        }
-
-        /* Download Hub Section */
-        .download-hub-section {
-            background: var(--bg-surface);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            padding: 3.5rem 2.5rem;
-            backdrop-filter: blur(20px);
-            box-shadow: var(--shadow-glass);
-            margin-bottom: 6rem;
-        }
-
-        .hub-tabs {
-            display: flex;
-            justify-content: center;
-            gap: 0.75rem;
-            flex-wrap: wrap;
-            margin-bottom: 3rem;
-        }
-
-        .hub-tab-btn {
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid var(--border-subtle);
-            color: var(--text-secondary);
+            font-size: 0.78rem;
             font-weight: 600;
-            font-size: 0.95rem;
-            padding: 0.75rem 1.5rem;
-            border-radius: var(--radius-full);
-            cursor: pointer;
-            transition: var(--transition);
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            position: relative;
-        }
-
-        .hub-tab-btn:hover {
-            background: rgba(255, 255, 255, 0.08);
-            color: #fff;
-            border-color: rgba(255, 255, 255, 0.2);
-        }
-
-        .hub-tab-btn.active {
-            background: var(--cyan);
-            color: #04060a;
-            border-color: var(--cyan);
-            font-weight: 800;
-            box-shadow: 0 0 25px var(--cyan-glow);
-        }
-
-        .hub-tab-btn.tab-termux-highlight.active {
-            background: var(--emerald) !important;
-            color: #04060a !important;
-            border-color: var(--emerald) !important;
-            box-shadow: 0 0 25px var(--emerald-glow) !important;
-        }
-
-        .tab-badge-recommended {
-            position: absolute;
-            top: -10px;
-            right: 10px;
-            background: var(--magenta);
-            color: #fff;
-            font-size: 0.65rem;
-            font-weight: 800;
-            padding: 0.15rem 0.5rem;
-            border-radius: var(--radius-full);
             text-transform: uppercase;
-            letter-spacing: 0.05em;
-            display: none;
+            letter-spacing: 0.1em;
+            color: var(--accent-blue-light);
+            margin-bottom: 10px;
         }
 
-        .tab-badge-recommended.visible {
-            display: block;
-        }
-
-        .hub-panel {
-            display: none;
-            animation: fadeIn 0.4s ease-out;
-        }
-
-        .hub-panel.active {
-            display: block;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .hub-grid {
-            display: grid;
-            grid-template-columns: 1fr 340px;
-            gap: 2rem;
-            align-items: start;
-        }
-
-        .hub-main-card {
-            background: rgba(9, 12, 20, 0.7);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-md);
-            padding: 2.25rem;
-        }
-
-        .hub-title {
-            font-size: clamp(1.3rem, 2.5vw, 1.6rem);
+        .section-head h2 {
+            font-size: clamp(1.7rem, 3.2vw, 2.4rem);
             font-weight: 800;
-            color: #fff;
-            margin-bottom: 0.5rem;
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
+            letter-spacing: -0.025em;
+            margin-bottom: 12px;
         }
 
-        .hub-subtitle {
+        .section-head p {
             color: var(--text-secondary);
-            font-size: 0.98rem;
-            margin-bottom: 2rem;
-            line-height: 1.6;
-        }
-
-        .hub-dl-buttons {
-            display: flex;
-            gap: 1rem;
-            flex-wrap: wrap;
-            margin-bottom: 2rem;
-        }
-
-        .btn-download-primary {
-            background: linear-gradient(135deg, var(--cyan), var(--cyan-dark));
-            color: #04060a;
-            font-weight: 800;
             font-size: 1rem;
-            padding: 0.85rem 1.8rem;
-            border-radius: var(--radius-full);
-            text-decoration: none;
-            transition: var(--transition);
-            box-shadow: 0 0 25px var(--cyan-glow);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.6rem;
         }
 
-        .btn-download-primary:hover {
+        /* Differentiator Grid */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius);
+            padding: 26px;
+            transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .card:hover {
+            border-color: var(--border-glow);
             transform: translateY(-2px);
-            box-shadow: 0 0 35px rgba(0, 245, 212, 0.45);
         }
 
-        .btn-download-secondary {
-            background: rgba(255, 255, 255, 0.06);
-            color: #fff;
-            border: 1px solid var(--border-subtle);
-            font-weight: 600;
-            font-size: 0.95rem;
-            padding: 0.85rem 1.5rem;
-            border-radius: var(--radius-full);
-            text-decoration: none;
-            transition: var(--transition);
+        .card-icon {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 0.5rem;
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            font-size: 1.25rem;
+            margin-bottom: 16px;
+            background: rgba(59, 130, 246, 0.14);
+            border: 1px solid rgba(59, 130, 246, 0.28);
         }
 
-        .btn-download-secondary:hover {
-            background: rgba(255, 255, 255, 0.12);
-            border-color: rgba(255, 255, 255, 0.2);
+        .card-icon.red {
+            background: rgba(239, 68, 68, 0.14);
+            border-color: rgba(239, 68, 68, 0.3);
         }
 
-        .hub-side-card {
-            background: rgba(9, 12, 20, 0.7);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-md);
-            padding: 1.75rem;
-        }
-
-        .hub-side-title {
-            font-size: 1.05rem;
+        .card h3 {
+            font-size: 1.15rem;
             font-weight: 700;
-            color: #fff;
-            margin-bottom: 1rem;
+            margin-bottom: 10px;
         }
 
-        .spec-list {
-            list-style: none;
-        }
-
-        .spec-list li {
-            font-size: 0.88rem;
+        .card p {
+            font-size: 0.94rem;
             color: var(--text-secondary);
-            margin-bottom: 0.75rem;
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
+            margin-bottom: 14px;
         }
 
-        .spec-list .check {
-            color: var(--cyan);
-            font-weight: 800;
-        }
-
-        .code-box {
-            background: #06080f;
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-sm);
-            padding: 1rem 1.25rem;
+        .code-link {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.85rem;
-            color: #e5e7eb;
-            display: flex;
+            font-size: 0.8rem;
+            color: var(--accent-blue-light);
+            display: inline-flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 1rem;
-            margin-top: 1rem;
-            word-break: break-all;
+            gap: 6px;
         }
 
-        .btn-copy {
-            background: rgba(255, 255, 255, 0.1);
-            border: none;
-            color: var(--cyan);
+        .code-link:hover {
+            text-decoration: underline;
+        }
+
+        /* Architecture flow */
+        .arch-box {
+            background: linear-gradient(145deg, rgba(13, 20, 37, 0.9), rgba(10, 15, 28, 0.95));
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px;
+            padding: 32px;
+        }
+
+        .arch-layers {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin-top: 24px;
+        }
+
+        .arch-step {
+            background: rgba(6, 9, 19, 0.65);
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 20px;
+        }
+
+        .arch-step-num {
             font-family: 'JetBrains Mono', monospace;
             font-size: 0.75rem;
+            color: var(--accent-red-light);
             font-weight: 700;
-            padding: 0.35rem 0.75rem;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            flex-shrink: 0;
-            transition: var(--transition);
+            margin-bottom: 8px;
         }
 
-        .btn-copy:hover {
-            background: var(--cyan);
-            color: #04060a;
+        .arch-step h4 {
+            font-size: 1rem;
+            margin-bottom: 8px;
         }
 
-        /* Comparison Table Section - Fully Scrollable & Responsive */
-        .comparison-section {
-            margin-bottom: 6rem;
+        .arch-step p {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
         }
 
-        .comp-table-wrapper {
-            background: var(--bg-surface);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
+        /* Verification Matrix */
+        .table-wrap {
             overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            backdrop-filter: blur(16px);
-            box-shadow: var(--shadow-glass);
-            width: 100%;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius);
         }
 
-        .comp-table {
+        table {
             width: 100%;
-            min-width: 680px; /* Guarantees readable columns on small mobile devices without cutoffs */
             border-collapse: collapse;
             text-align: left;
-        }
-
-        .comp-table th, .comp-table td {
-            padding: 1.25rem 1.5rem;
-            border-bottom: 1px solid var(--border-subtle);
             font-size: 0.92rem;
-            line-height: 1.5;
         }
 
-        .comp-table th {
-            background: rgba(13, 16, 26, 0.95);
-            color: var(--text-secondary);
-            font-weight: 700;
-            font-size: 0.85rem;
+        th, td {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        th {
+            font-size: 0.8rem;
             text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        .comp-table td {
+            letter-spacing: 0.06em;
             color: var(--text-secondary);
+            background: rgba(15, 23, 42, 0.65);
         }
 
-        .comp-table tr:last-child td {
+        tr:last-child td {
             border-bottom: none;
         }
 
-        .comp-highlight {
-            background: rgba(0, 245, 212, 0.04);
-            font-weight: 700;
-            color: #fff !important;
-        }
-
-        .check-yes { color: var(--emerald); font-weight: 800; }
-        .check-no { color: #ef4444; font-weight: 800; }
-
-        /* Manifesto Card */
-        .manifesto-card {
-            background: linear-gradient(135deg, rgba(14, 18, 30, 0.9), rgba(247, 37, 133, 0.08));
-            border: 1px solid rgba(247, 37, 133, 0.25);
-            border-radius: var(--radius-lg);
-            padding: 3.5rem 3rem;
-            text-align: center;
-            margin-bottom: 6rem;
-            backdrop-filter: blur(16px);
-            box-shadow: 0 0 40px rgba(247, 37, 133, 0.1);
-        }
-
-        .manifesto-title {
-            font-size: clamp(1.3rem, 2.5vw, 1.8rem);
-            font-weight: 800;
-            color: #fff;
-            margin-bottom: 1.25rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.75rem;
-        }
-
-        .manifesto-text {
-            font-size: clamp(0.95rem, 2vw, 1.1rem);
-            color: #d1d5db;
-            max-width: 820px;
-            margin: 0 auto 1.75rem;
-            line-height: 1.8;
-            font-style: italic;
-        }
-
-        .manifesto-author {
+        .pill-ok {
+            display: inline-block;
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.88rem;
-            color: var(--magenta);
+            font-size: 0.76rem;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(34, 197, 94, 0.14);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+
+        /* Downloads */
+        .dl-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .dl-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius);
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+            transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .dl-card:hover {
+            border-color: var(--accent-blue);
+            transform: translateY(-2px);
+        }
+
+        .dl-card.highlight {
+            border-color: rgba(239, 68, 68, 0.4);
+            background: linear-gradient(155deg, rgba(239, 68, 68, 0.09), rgba(17, 25, 45, 0.85));
+        }
+
+        .dl-title {
             font-weight: 700;
+            font-size: 1.05rem;
+        }
+
+        .dl-meta {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .cmd-box {
+            margin-top: 24px;
+            background: #04070f;
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 18px 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+            overflow-x: auto;
+        }
+
+        .cmd-label {
+            font-size: 0.75rem;
+            color: var(--accent-blue-light);
+            margin-bottom: 8px;
+            display: block;
+            font-weight: 600;
         }
 
         /* Footer */
-        .footer {
-            background: #05070d;
+        footer {
             border-top: 1px solid var(--border-subtle);
-            padding: 4rem 0 2rem;
+            padding: 40px 0 56px;
             color: var(--text-secondary);
-            font-size: 0.9rem;
+            font-size: 0.88rem;
         }
 
-        .footer-grid {
-            display: grid;
-            grid-template-columns: 2fr repeat(3, 1fr);
-            gap: 3rem;
-            margin-bottom: 3.5rem;
-        }
-
-        .footer-brand h4 {
-            font-size: 1.3rem;
-            font-weight: 800;
-            color: #fff;
-            margin-bottom: 0.75rem;
-        }
-
-        .footer-brand p {
-            line-height: 1.6;
-            color: var(--text-muted);
-            max-width: 320px;
-        }
-
-        .footer-col h5 {
-            color: #fff;
-            font-size: 0.95rem;
-            font-weight: 700;
-            margin-bottom: 1.25rem;
-        }
-
-        .footer-col ul {
-            list-style: none;
-        }
-
-        .footer-col ul li {
-            margin-bottom: 0.65rem;
-        }
-
-        .footer-col ul a {
-            color: var(--text-muted);
-            text-decoration: none;
-            transition: var(--transition);
-        }
-
-        .footer-col ul a:hover {
-            color: var(--cyan);
-        }
-
-        .footer-bottom {
-            border-top: 1px solid var(--border-subtle);
-            padding-top: 2rem;
+        .footer-inner {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            color: var(--text-muted);
-            font-size: 0.85rem;
+            gap: 16px;
         }
 
-        .footer-bottom span {
-            color: var(--magenta);
+        .footer-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
         }
 
-        /* Comprehensive Responsive Mobile Breakpoints */
-        @media (max-width: 1024px) {
-            .nav-links { display: none; }
-            .bento-grid { grid-template-columns: 1fr; }
-            .bento-card-2x { grid-column: span 1; }
-            .hub-grid { grid-template-columns: 1fr; }
-            .termux-grid { grid-template-columns: 1fr; }
-            .app-previews-grid { grid-template-columns: 1fr; }
-            .footer-grid { grid-template-columns: 1fr 1fr; }
+        .footer-links a:hover {
+            color: var(--text-primary);
         }
 
-        @media (max-width: 640px) {
-            .container { padding: 0 1rem; }
-            .hero-section { padding: 3rem 0 2rem; }
-            .hero-actions { flex-direction: column; width: 100%; gap: 0.85rem; }
-            .btn-hero-primary, .btn-hero-termux, .btn-hero-secondary { width: 100%; }
-            .banner-overlay-bar { flex-direction: column; gap: 0.5rem; text-align: center; }
-            .termux-origin-card { padding: 1.75rem 1.25rem; }
-            .download-hub-section { padding: 2rem 1.25rem; }
-            .manifesto-card { padding: 2rem 1.25rem; }
-            .bento-card { padding: 1.5rem; }
-            .hub-main-card, .hub-side-card { padding: 1.5rem 1.25rem; }
-            .code-box { flex-direction: column; align-items: stretch; gap: 0.75rem; text-align: center; }
-            .btn-copy { width: 100%; }
-            .footer-grid { grid-template-columns: 1fr; gap: 2rem; }
-            .footer-bottom { flex-direction: column; gap: 1rem; text-align: center; }
-            .terminal-body { font-size: 0.78rem; padding: 1.25rem 1rem; }
+        @media (max-width: 900px) {
+            .metrics, .grid-2, .grid-3, .arch-layers, .dl-grid {
+                grid-template-columns: 1fr;
+            }
+            .nav-links {
+                display: none;
+            }
         }
     </style>
 </head>
 <body>
 
-    <!-- Ambient Grid & Glow Background -->
-    <div class="ambient-background"></div>
+<header>
+    <div class="container nav">
+        <a href="#" class="brand">
+            <img src="assets/logo.png" alt="HiveBear Logo">
+            <span>HiveBear</span>
+            <span class="badge-ver">v0.2.46</span>
+        </a>
+        <nav class="nav-links">
+            <a href="#diferenciadores">Diferenciadores</a>
+            <a href="#arquitectura">Arquitectura</a>
+            <a href="#auditoria">Código Auditable</a>
+            <a href="how-it-works.html">Cómo Funciona</a>
+            <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">Karma Spec</a>
+            <a href="#descargas" class="nav-cta">Descargar</a>
+        </nav>
+    </div>
+</header>
 
-    <!-- Navigation Header -->
-    <header class="navbar">
-        <div class="container nav-inner">
-            <div class="nav-brand">
-                <a href="#" style="display: inline-flex; align-items: center; text-decoration: none;">
-                    <img src="assets/logo.png" alt="HiveBear Logo" class="nav-brand-logo-img">
-                </a>
-                <div>
-                    <a href="#" class="nav-brand-title" style="text-decoration: none;">HiveBear</a>
-                    <div class="nav-badges">
-                        <a href="https://github.com/kuromi04" target="_blank" rel="noopener" class="author-pill">by @kuromi04</a>
-                        <span class="version-pill"><span class="live-pulse"></span> v0.2.46</span>
-                    </div>
-                </div>
+<main>
+    <section class="hero">
+        <div class="container">
+            <div class="hero-pill">Rust + QUIC + Ed25519 · PC, Android y Termux</div>
+            <h1>
+                Inferencia Distribuida de IA en una
+                <span class="gradient-text">Red de Datos P2P</span>
+            </h1>
+            <p class="hero-sub">
+                HiveBear combina paralelismo real por capas, recuperación automática con checkpoints,
+                conectividad global para WiFi y datos móviles 4G/5G, y una economía de Karma con recibos
+                criptográficos Ed25519 verificables en código abierto.
+            </p>
+            <div class="hero-actions">
+                <a href="#descargas" class="btn btn-primary">Descargar HiveBear v0.2.46</a>
+                <a href="https://34-63-209-220.sslip.io/dashboard" target="_blank" class="btn btn-secondary">Ver Red en Vivo</a>
+                <a href="https://github.com/kuromi04/HiveBear" target="_blank" class="btn btn-secondary">Código Fuente (GitHub)</a>
             </div>
 
-            <nav class="nav-links">
-                <a href="https://github.com/kuromi04/TermuxHiveBear" target="_blank" rel="noopener" class="nav-termux-btn">
-                    <img src="assets/termux-logo.png" alt="Termux Logo" class="termux-nav-icon">
-                    <span>TermuxHiveBear</span>
-                </a>
-                <a href="#caracteristicas">Características</a>
-                <a href="#descargas">Descargas</a>
-                <a href="how-it-works.html">Cómo Funciona</a>
-            </nav>
-
-            <div class="nav-cta">
-                <a href="#descargas" class="btn-nav" id="nav-smart-btn">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                    <span id="nav-smart-text">Descargar App</span>
-                </a>
+            <div class="metrics">
+                <div class="metric-card">
+                    <div class="metric-value">PC ↔ Android</div>
+                    <div class="metric-label">Windows, macOS, Linux, APK nativo y Termux CLI en un solo mesh.</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value">Layer Pipeline</div>
+                    <div class="metric-label">Planificador real por rangos de capas con recuperación por checkpoints.</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value">QUIC + HTTPS</div>
+                    <div class="metric-label">P2P directo en LAN/STUN con fallback HTTPS Relay firmado con Ed25519.</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value">Ed25519 Karma</div>
+                    <div class="metric-label">Recibos firmados por el cliente, reclamo atómico y especificación pública.</div>
+                </div>
             </div>
         </div>
-    </header>
+    </section>
 
-    <!-- Main Container -->
-    <main class="container">
-
-        <!-- Hero Section -->
-        <section class="hero-section">
-            <a href="https://github.com/kuromi04/TermuxHiveBear" target="_blank" rel="noopener" class="announcement-banner">
-                <img src="assets/termux-logo.png" alt="Termux" style="width: 18px; height: 18px; border-radius: 3px;">
-                <span>TermuxHiveBear • El Origen del Proyecto</span>
-                <span style="color: var(--emerald); font-weight: 700;">• Repositorio Oficial en GitHub →</span>
-            </a>
-
-            <h1 class="hero-title">
-                La Red de Datos P2P de <span class="gradient-title">Inteligencia Artificial</span>
-            </h1>
-
-            <p class="hero-subtitle">
-                Nacido en Android vía Termux y expandido a PC. Ejecuta, comparte y distribuye modelos GGUF (Qwen 2.5, Llama 3.2, DeepSeek) directamente entre pares con privacidad QUIC TLS 1.3.
-            </p>
-
-            <div class="hero-actions">
-                <a href="https://github.com/kuromi04/TermuxHiveBear" target="_blank" rel="noopener" class="btn-hero-termux">
-                    <img src="assets/termux-logo.png" alt="Termux" style="width: 20px; height: 20px; border-radius: 4px;">
-                    <span>TermuxHiveBear Repo ⭐</span>
-                </a>
-                <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64-setup.exe" class="btn-hero-primary" id="hero-smart-btn">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                    <span id="hero-smart-text">Descargar para Windows</span>
-                </a>
-                <a href="https://github.com/kuromi04/HiveBear" target="_blank" rel="noopener" class="btn-hero-secondary">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-                    GitHub HiveBear
-                </a>
-            </div>
-
-            <!-- Official Adapted HiveBear Banner Container -->
-            <div class="hero-banner-container">
-                <img src="assets/banner.png" alt="HiveBear Official Banner" class="hero-banner-img">
-                <div class="banner-overlay-bar">
-                    <span>🐻 <strong>HiveBear P2P Mesh Engine • Nido Nacido en Termux</strong></span>
-                    <span style="color: var(--emerald);">🟢 Red P2P Activa • LAN + Cloud • QUIC TLS 1.3</span>
-                </div>
-            </div>
-
-            <!-- Terminal Mockup Showcase -->
-            <div class="terminal-showcase">
-                <div class="terminal-bar">
-                    <div class="terminal-dots">
-                        <span class="dot dot-red"></span>
-                        <span class="dot dot-yellow"></span>
-                        <span class="dot dot-green"></span>
-                    </div>
-                    <div class="terminal-tabs">
-                        <button class="terminal-tab-btn active" onclick="switchTerminalTab('node', this)">HiveBear Node Daemon</button>
-                        <button class="terminal-tab-btn" onclick="switchTerminalTab('mesh', this)">Mesh P2P Monitor</button>
-                    </div>
-                </div>
-                <div class="terminal-body" id="term-content-node">
-                    <div><span class="t-dim">[2026-11-21 14:30:00]</span> <span class="t-cyan">INFO</span> <span class="t-bold">hivebear_core::state</span>: Initializing HiveBear Node v0.2.46 (Termux/Rust Engine)</div>
-                    <div><span class="t-dim">[2026-11-21 14:30:01]</span> <span class="t-green">SUCCESS</span> <span class="t-bold">hivebear_transport::quic</span>: QUIC listener bound to [::]:7878 (TLS 1.3 E2EE)</div>
-                    <div><span class="t-dim">[2026-11-21 14:30:01]</span> <span class="t-cyan">INFO</span> <span class="t-bold">hivebear_mesh::discovery</span>: LAN UDP Multicast (7877) + Cloud Coordinator (34.63.209.220) active.</div>
-                    <div><span class="t-dim">[2026-11-21 14:30:02]</span> <span class="t-magenta">KARMA</span> <span class="t-bold">hivebear_karma</span>: Balance: <span class="t-bold t-cyan">+250 pts</span> (Compute node contributing)</div>
-                    <div><span class="t-dim">[2026-11-21 14:30:03]</span> <span class="t-green">READY</span> Local GGUF Model: <span class="t-bold t-yellow">Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf</span> loaded.</div>
-                </div>
-                <div class="terminal-body" id="term-content-mesh" style="display: none;">
-                    <div><span class="t-cyan">➜  hivebear</span> mesh status --verbose</div>
-                    <div><span class="t-bold">Active P2P Mesh Network Overview:</span></div>
-                    <div>  • Transport: <span class="t-green t-bold">QUIC TLS 1.3 (UDP :7878) • Direct LAN + Cloud Signaling</span></div>
-                    <div>  • Coordinator: <span class="t-cyan t-bold">https://34-63-209-220.sslip.io (status: ok)</span></div>
-                    <div>  • Local WiFi Discovery: <span class="t-yellow">UDP Broadcast :7877 (~3 ms LAN latency)</span></div>
-                    <div>  • Distributed Inference: <span class="t-magenta">Enabled (PC GPU ⇄ Android APK &amp; Termux)</span></div>
-                </div>
-            </div>
-        </section>
-
-        <!-- DEDICATED TERMUX ORIGIN SPOTLIGHT SECTION -->
-        <section id="termux-origin" class="termux-origin-card">
-            <span class="termux-badge-origin">⭐ EL ORIGEN DEL PROYECTO • CREADO POR @kuromi04</span>
-            <div class="termux-grid">
-                <div>
-                    <h2 class="termux-title">
-                        <img src="assets/termux-logo.png" alt="Termux Logo" style="width: 38px; height: 38px; border-radius: 6px;">
-                        TermuxHiveBear: El Corazón donde Nace la Manada
-                    </h2>
-                    <p class="termux-desc">
-                        HiveBear nació originalmente en Android gracias a <strong>Termux</strong>. Esta distribución de la CLI oficial escrita en Rust permite convertir cualquier celular o tablet Android en un nodo servidor de IA las 24 horas del día sin necesidad de permisos Root ni sobrecalentar el procesador.
-                    </p>
-                    <div class="termux-cta-box">
-                        <a href="https://github.com/kuromi04/TermuxHiveBear" target="_blank" rel="noopener" class="btn-termux-repo">
-                            <img src="assets/termux-logo.png" alt="Termux" style="width: 20px; height: 20px; border-radius: 4px;">
-                            <span>Ir al Repositorio TermuxHiveBear ⭐</span>
-                        </a>
-                    </div>
-                </div>
-                <div class="termux-code-widget">
-                    <div class="termux-widget-header">
-                        <img src="assets/termux-logo.png" alt="Termux" style="width: 18px; height: 18px; border-radius: 3px;">
-                        <span>Instalador Automático de 1 Línea para Termux</span>
-                    </div>
-                    <div style="font-size: 0.85rem; color: #a7f3d0; word-break: break-all; margin-bottom: 1rem;">
-                        curl -sSL https://raw.githubusercontent.com/kuromi04/TermuxHiveBear/main/install.sh | bash
-                    </div>
-                    <button class="btn-copy" style="background: var(--emerald); color: #04060a;" onclick="copySnippet('curl -sSL https://raw.githubusercontent.com/kuromi04/TermuxHiveBear/main/install.sh | bash', this)">Copiar Comando Termux</button>
-                </div>
-            </div>
-        </section>
-
-        <!-- Stats Counter Strip -->
-        <section class="stats-strip">
-            <div class="stat-card">
-                <div class="stat-value gradient-title">0 ms</div>
-                <div class="stat-label">Dependencia de APIs Pagadas</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value gradient-title">100%</div>
-                <div class="stat-label">Privacidad QUIC TLS 1.3 E2EE</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value gradient-title">4 OS</div>
-                <div class="stat-label">Windows, Android Termux, Mac & Linux</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value gradient-title">&lt;45 MB</div>
-                <div class="stat-label">Consumo en Modo Daemon CLI</div>
-            </div>
-        </section>
-
-        <!-- App Reference Showcase Section -->
-        <section id="capturas" class="app-previews-section">
-            <div class="section-header">
-                <span class="section-tag">Capturas Reales v0.2.46</span>
-                <h2 class="section-title">Interfaz Oficial Desktop (.exe) y Android (.apk)</h2>
-                <p class="section-subtitle">Conoce el Dashboard con Karma en vivo, el Leaderboard P2P Mesh y el Chat móvil conectado por QUIC TLS 1.3.</p>
-            </div>
-
-            <div class="app-previews-grid">
-                <div class="app-preview-card">
-                    <div class="app-preview-img-wrapper">
-                        <img src="assets/screenshot-desktop-dashboard.png" alt="HiveBear Desktop Dashboard & Karma" class="app-preview-img" style="object-fit: cover; object-position: top left;">
-                    </div>
-                    <div class="app-preview-title">🪟 Desktop (.exe) — Dashboard & Karma VIP</div>
-                    <div class="app-preview-desc">Monitoreo de hardware (CPU/RAM/VRAM), estado de Karma en tiempo real y modelos recomendados.</div>
-                </div>
-
-                <div class="app-preview-card">
-                    <div class="app-preview-img-wrapper">
-                        <img src="assets/screenshot-desktop-mesh.png" alt="HiveBear P2P Mesh & Karma Leaderboard" class="app-preview-img" style="object-fit: cover; object-position: top left;">
-                    </div>
-                    <div class="app-preview-title">🌐 Red P2P Mesh & Ranking de Karma</div>
-                    <div class="app-preview-desc">Conexión directa WiFi LAN (puerto 7878) + Coordinador en la nube (34.63.209.220) y tabla de nodos activos.</div>
-                </div>
-
-                <div class="app-preview-card">
-                    <div class="app-preview-img-wrapper">
-                        <img src="assets/screenshot-mobile-apk.png" alt="HiveBear Android APK Chat" class="app-preview-img" style="object-fit: contain; background: #0b0d13;">
-                    </div>
-                    <div class="app-preview-title">📱 Android APK — Chat P2P & Motor Local</div>
-                    <div class="app-preview-desc">Chatea con el modelo de tu PC vía WiFi LAN o cambia con un toque a tu modelo GGUF local en el móvil.</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Bento Grid Features Section -->
-        <section id="caracteristicas" style="padding-top: 2rem;">
-            <div class="section-header">
-                <span class="section-tag">Infraestructura P2P</span>
-                <h2 class="section-title">Construido en Rust para Máximo Rendimiento y Privacidad</h2>
-                <p class="section-subtitle">
-                    HiveBear es una red de datos P2P con coordinación ligera de descubrimiento y señalización, eliminando la dependencia de APIs cerradas pagadas para ejecutar IA avanzada en red abierta.
+    <section id="diferenciadores">
+        <div class="container">
+            <div class="section-head">
+                <div class="section-kicker">Diferenciadores Técnicos</div>
+                <h2>Construido en Rust para unir dispositivos reales en redes reales</h2>
+                <p>
+                    Cada capacidad anunciada aquí corresponde a módulos concretos implementados,
+                    probados en CI y auditables directamente en el repositorio.
                 </p>
             </div>
 
-            <div class="bento-grid">
-                <!-- Bento Card 1 (Large) -->
-                <div class="bento-card bento-card-2x">
-                    <div>
-                        <div class="bento-icon">⚡</div>
-                        <h3 class="bento-title">Inferencia Local & Distribuida con Candle (Rust)</h3>
-                        <p class="bento-desc">
-                            Motor de inferencia 100% en Rust sin dependencias C++ pesadas. Ejecuta modelos GGUF directamente en tu procesador o GPU, o divide la carga de inferencia entre múltiples nodos P2P cuando necesites más potencia.
+            <div class="grid-2">
+                <article class="card">
+                    <div class="card-icon">🧩</div>
+                    <h3>1. Paralelismo Real por Capas entre Dispositivos</h3>
+                    <p>
+                        En lugar de limitarse a enrutar peticiones enteras, <code>InferencePlan</code> divide los rangos
+                        de capas del modelo entre nodos distintos y <code>MeshPipelineHandler</code> ejecuta el
+                        <em>forward pass</em> etapa por etapa, permitiendo colaborar entre equipos heterogéneos.
+                    </p>
+                    <a class="code-link" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/scheduler/plan.rs" target="_blank">
+                        crates/hivebear-mesh/src/scheduler/plan.rs →
+                    </a>
+                </article>
+
+                <article class="card">
+                    <div class="card-icon red">♻️</div>
+                    <h3>2. Recuperación Automática con Checkpoints por (Token, Capa)</h3>
+                    <p>
+                        <code>CheckpointStore</code> indexa tensores de activación por <code>(token_position, source_layer)</code>.
+                        Si un nodo cae en mitad de la generación, <code>PipelineRecoveryCoordinator</code> detecta la baja,
+                        reasigna las capas a un peer standby y reanuda la inferencia desde el último checkpoint sin empezar de cero.
+                    </p>
+                    <a class="code-link" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/pipeline/recovery.rs" target="_blank">
+                        crates/hivebear-mesh/src/pipeline/recovery.rs →
+                    </a>
+                </article>
+
+                <article class="card">
+                    <div class="card-icon">🌐</div>
+                    <h3>3. Conectividad Global: LAN, QUIC P2P y Relay 4G/5G</h3>
+                    <p>
+                        En WiFi local los nodos se descubren automáticamente con cero latencia. Fuera de casa,
+                        HiveBear intenta conexión directa QUIC/STUN y, cuando el NAT simétrico o las operadoras
+                        móviles bloquean UDP, conmuta automáticamente a un <strong>HTTPS Relay autenticado con Ed25519</strong>.
+                    </p>
+                    <a class="code-link" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-coordinator/src/main.rs" target="_blank">
+                        crates/hivebear-coordinator/src/main.rs →
+                    </a>
+                </article>
+
+                <article class="card">
+                    <div class="card-icon red">🛡️</div>
+                    <h3>4. Economía de Karma con Recibos Ed25519 y Reclamo Atómico</h3>
+                    <p>
+                        Cada cliente firma un <code>WorkReceipt</code> con su llave Ed25519 al recibir tokens.
+                        El coordinador valida firma, frescura y límites anti-colusión, y aplica una inserción atómica
+                        (<code>DashMap::entry</code>) que impide el doble reclamo concurrente, respaldado por verificación
+                        probabilística (<code>TrustVerifier</code>) y reputación.
+                    </p>
+                    <a class="code-link" href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">
+                        Leer especificación técnica KARMA_SPEC.md →
+                    </a>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section id="arquitectura">
+        <div class="container">
+            <div class="arch-box">
+                <div class="section-head" style="margin-bottom: 0;">
+                    <div class="section-kicker">Transparencia Arquitectónica</div>
+                    <h2>Red de datos P2P con coordinación ligera de descubrimiento</h2>
+                    <p>
+                        HiveBear separa el plano de datos del plano de coordinación para funcionar con fiabilidad
+                        tanto en redes domésticas como en redes móviles restringidas.
+                    </p>
+                </div>
+
+                <div class="arch-layers">
+                    <div class="arch-step">
+                        <div class="arch-step-num">01 · PLANO DE DATOS P2P</div>
+                        <h4>Pesos, Activaciones y Tokens</h4>
+                        <p>
+                            Los modelos se ejecutan localmente en tu PC o Android (llama.cpp / Candle). Las activaciones
+                            y tokens viajan directamente por QUIC cifrado entre nodos siempre que la red lo permita.
                         </p>
                     </div>
-                    <div class="bento-visual">
-                        <span class="t-cyan"># Carga nativa sin dependencias externas</span><br>
-                        <code>hivebear run qwen2.5-coder:7b --local-first --gpu-candle</code>
-                    </div>
-                </div>
-
-                <!-- Bento Card 2 -->
-                <div class="bento-card">
-                    <div>
-                        <div class="bento-icon bento-icon-magenta">💎</div>
-                        <h3 class="bento-title">Economía de Karma Justa</h3>
-                        <p class="bento-desc">
-                            Economía de Karma verificada con recibos criptográficos Ed25519 (<a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank" style="color: var(--accent-blue); text-decoration: underline;">ver especificación</a>). Ofrece tu cómputo libre a la red para acumular Karma y priorizar tus peticiones.
+                    <div class="arch-step">
+                        <div class="arch-step-num">02 · COORDINACIÓN Y SEÑALIZACIÓN</div>
+                        <h4>Descubrimiento, NAT y Ledger</h4>
+                        <p>
+                            El coordinador en la nube registra nodos activos, facilita señalización NAT, mantiene el
+                            ledger persistente de Karma y expone el relay HTTPS firmado con Ed25519 como respaldo 4G/5G.
                         </p>
                     </div>
-                    <div class="bento-visual" style="text-align: center;">
-                        <span class="t-magenta">✦ Balance Karma: +250 Pts</span>
-                    </div>
-                </div>
-
-                <!-- Bento Card 3 -->
-                <div class="bento-card">
-                    <div>
-                        <div class="bento-icon bento-icon-blue">📱</div>
-                        <h3 class="bento-title">Nodos Móviles Nativos (Termux / APK)</h3>
-                        <p class="bento-desc">
-                            Instala el script en Termux o la APK oficial en tu smartphone para chatear offline con modelos GGUF o convertir tu teléfono en un nodo servidor de cómputo background.
+                    <div class="arch-step">
+                        <div class="arch-step-num">03 · INTEGRIDAD Y REPUTACIÓN</div>
+                        <h4>Identidad Ed25519 y Verificación</h4>
+                        <p>
+                            Cada nodo posee una identidad criptográfica única. Los recibos autentican la entrega
+                            reconocida por el cliente, mientras los topes horarios y <code>TrustVerifier</code>
+                            mitigan abusos y salidas corruptas.
                         </p>
                     </div>
-                    <div class="bento-visual">
-                        <span class="t-green">✓ Termux + Android 8.0+ ARM64/v7</span>
-                    </div>
-                </div>
-
-                <!-- Bento Card 4 -->
-                <div class="bento-card bento-card-2x">
-                    <div>
-                        <div class="bento-icon">🛡️</div>
-                        <h3 class="bento-title">Bypass NAT Cifrado & Conexión Directa QUIC</h3>
-                        <p class="bento-desc">
-                            Conecta nodos en tu misma red WiFi LAN (puerto 7878) o por Internet mediante nuestro coordinador en la nube con NAT traversal automático (STUN/TURN) sin abrir puertos manualmente. Todos los datos viajan cifrados punto a punto.
-                        </p>
-                    </div>
-                    <div class="bento-visual">
-                        <span class="t-dim">TLS 1.3 Peer-to-Peer Tunnel</span> → <span class="t-cyan">[ Node A ] ⚡───(QUIC Stream)───⚡ [ Node B ]</span>
-                    </div>
                 </div>
             </div>
-        </section>
+        </div>
+    </section>
 
-        <!-- Quick-Start LAN & Cloud Guide -->
-        <section style="margin-top: 3rem;">
-            <div class="section-header" style="margin-bottom: 1.75rem;">
-                <span class="section-tag">Inicio Rápido (30 Segundos)</span>
-                <h2 class="section-title">Conecta tu Móvil a la GPU de tu PC</h2>
-                <p class="section-subtitle">Usa modelos grandes en tu PC y chatea desde Android APK o Termux sin sobrecalentar tu teléfono.</p>
-            </div>
-            <div class="app-previews-grid">
-                <div class="app-preview-card" style="text-align: left;">
-                    <div class="app-preview-title" style="color: var(--cyan);">1. Abre HiveBear en tu PC</div>
-                    <div class="app-preview-desc">Instala el <strong>.exe</strong>, descarga un modelo GGUF (ej. Qwen 2.5) en <strong>Models</strong> y activa <strong>P2P Mesh</strong> (puerto 7878).</div>
-                </div>
-                <div class="app-preview-card" style="text-align: left;">
-                    <div class="app-preview-title" style="color: var(--emerald);">2. Instala la APK o Termux</div>
-                    <div class="app-preview-desc">Abre <strong>HiveBear.apk</strong> en tu Android (o corre <code>termuxhivebear</code> en Termux) en la misma red WiFi o vía el coordinador global.</div>
-                </div>
-                <div class="app-preview-card" style="text-align: left;">
-                    <div class="app-preview-title" style="color: var(--magenta);">3. Conecta y Chatea</div>
-                    <div class="app-preview-desc">Toca <strong>PC Mesh</strong> en el Chat: auto-detectará tu PC en WiFi (o ingresa su IP local <code>192.168.x.x:7878</code>) y auto-cargará el modelo.</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Dynamic Download Hub -->
-        <section id="descargas" class="download-hub-section">
-            <div class="section-header">
-                <span class="section-tag">Descarga Oficial</span>
-                <h2 class="section-title">Elige tu Plataforma</h2>
-                <p class="section-subtitle">Instaladores oficiales compilados y firmados para todos los sistemas operativos principales.</p>
+    <section id="auditoria">
+        <div class="container">
+            <div class="section-head">
+                <div class="section-kicker">Verificable en Código</div>
+                <h2>Matriz de capacidades implementadas y probadas</h2>
+                <p>
+                    Sin promesas opacas: cada componente clave enlaza a su implementación real en Rust
+                    y se valida automáticamente en GitHub Actions (Linux, macOS, Windows, WASM y ARM).
+                </p>
             </div>
 
-            <!-- Hub Selector Tabs -->
-            <div class="hub-tabs">
-                <button class="hub-tab-btn active tab-termux-highlight" id="tab-btn-termux" onclick="selectTab('termux')">
-                    <img src="assets/termux-logo.png" alt="Termux" style="width: 18px; height: 18px; border-radius: 3px;">
-                    <span>Termux Engine (Origen)</span>
-                </button>
-                <button class="hub-tab-btn" id="tab-btn-windows" onclick="selectTab('windows')">
-                    <span class="tab-badge-recommended" id="badge-os-windows">Tu SO</span>
-                    🪟 Windows
-                </button>
-                <button class="hub-tab-btn" id="tab-btn-android" onclick="selectTab('android')">
-                    <span class="tab-badge-recommended" id="badge-os-android">Tu SO</span>
-                    📱 Android APK
-                </button>
-                <button class="hub-tab-btn" id="tab-btn-mac" onclick="selectTab('mac')">
-                    <span class="tab-badge-recommended" id="badge-os-mac">Tu SO</span>
-                    🍏 macOS
-                </button>
-                <button class="hub-tab-btn" id="tab-btn-linux" onclick="selectTab('linux')">
-                    <span class="tab-badge-recommended" id="badge-os-linux">Tu SO</span>
-                    🐧 Linux
-                </button>
-            </div>
-
-            <!-- Termux Panel -->
-            <div class="hub-panel active" id="panel-termux">
-                <div class="hub-grid">
-                    <div class="hub-main-card" style="border-color: rgba(16, 185, 129, 0.4);">
-                        <h3 class="hub-title" style="color: var(--emerald);">
-                            <img src="assets/termux-logo.png" alt="Termux" style="width: 28px; height: 28px; border-radius: 5px;">
-                            TermuxHiveBear (Origen del Proyecto)
-                        </h3>
-                        <p class="hub-subtitle">La distribución nativa para Termux en Android. Convierte tu celular en un nodo servidor de la red P2P las 24/7 sin root.</p>
-                        <div class="code-box" style="border-color: rgba(16, 185, 129, 0.4);">
-                            <code>curl -sSL https://raw.githubusercontent.com/kuromi04/TermuxHiveBear/main/install.sh | bash</code>
-                            <button class="btn-copy" style="background: var(--emerald); color: #04060a;" onclick="copySnippet('curl -sSL https://raw.githubusercontent.com/kuromi04/TermuxHiveBear/main/install.sh | bash', this)">Copiar</button>
-                        </div>
-                        <div class="hub-dl-buttons" style="margin-top: 1.5rem; margin-bottom: 0;">
-                            <a href="https://github.com/kuromi04/TermuxHiveBear" target="_blank" rel="noopener" class="btn-download-primary" style="background: var(--emerald); color: #04060a;">
-                                <img src="assets/termux-logo.png" alt="Termux" style="width: 18px; height: 18px; border-radius: 3px;">
-                                <span>Ir a TermuxHiveBear Repo ⭐</span>
-                            </a>
-                        </div>
-                    </div>
-                    <div class="hub-side-card">
-                        <h4 class="hub-side-title">Especificaciones Termux</h4>
-                        <ul class="spec-list">
-                            <li><span class="check" style="color: var(--emerald);">✓</span> Versión: Termux Release v0.2.46</li>
-                            <li><span class="check" style="color: var(--emerald);">✓</span> Requisito: Termux en Android 7.0+</li>
-                            <li><span class="check" style="color: var(--emerald);">✓</span> Root: NO requerido</li>
-                            <li><span class="check" style="color: var(--emerald);">✓</span> Autor: @kuromi04</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Windows Panel -->
-            <div class="hub-panel" id="panel-windows">
-                <div class="hub-grid">
-                    <div class="hub-main-card">
-                        <h3 class="hub-title">🪟 HiveBear para Windows (x64)</h3>
-                        <p class="hub-subtitle">Instalador GUI completo para Windows 10 y 11. Incluye aceleración para GPUs NVIDIA/AMD y motor Candle local.</p>
-                        <div class="hub-dl-buttons">
-                            <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64-setup.exe" class="btn-download-primary">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                Descargar Setup (.exe)
-                            </a>
-                            <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64.msi" class="btn-download-secondary">
-                                Descargar Paquete MSI (.msi)
-                            </a>
-                        </div>
-                    </div>
-                    <div class="hub-side-card">
-                        <h4 class="hub-side-title">Especificaciones</h4>
-                        <ul class="spec-list">
-                            <li><span class="check">✓</span> Versión: v0.2.46</li>
-                            <li><span class="check">✓</span> Requisito: Windows 10/11 64-bit</li>
-                            <li><span class="check">✓</span> Tamaño: ~9.3 MB</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Android Panel -->
-            <div class="hub-panel" id="panel-android">
-                <div class="hub-grid">
-                    <div class="hub-main-card">
-                        <h3 class="hub-title">📱 HiveBear APK para Android</h3>
-                        <p class="hub-subtitle">Aplicación nativa para Android. Chatea offline localmente o aporta el cómputo de tu smartphone a la red P2P.</p>
-                        <div class="hub-dl-buttons">
-                            <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk" class="btn-download-primary">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                Descargar APK ARM64 (~40 MB, Recomendada)
-                            </a>
-                            <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.apk" class="btn-download-secondary">
-                                Descargar APK Universal (ARM64/v7/x86)
-                            </a>
-                        </div>
-                    </div>
-                    <div class="hub-side-card">
-                        <h4 class="hub-side-title">Especificaciones</h4>
-                        <ul class="spec-list">
-                            <li><span class="check">✓</span> Versión: v0.2.46</li>
-                            <li><span class="check">✓</span> Arquitectura: Universal (ARM64/v7)</li>
-                            <li><span class="check">✓</span> Motor: Pure Rust Candle Engine</li>
-                            <li><span class="check">✓</span> Tamaño: ~135.6 MB</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <!-- macOS Panel -->
-            <div class="hub-panel" id="panel-mac">
-                <div class="hub-grid">
-                    <div class="hub-main-card">
-                        <h3 class="hub-title">🍏 HiveBear para macOS (Universal)</h3>
-                        <p class="hub-subtitle">Instalador DMG optimizado para procesadores Apple Silicon (M1/M2/M3/M4) y Mac Intel.</p>
-                        <div class="hub-dl-buttons">
-                            <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.dmg" class="btn-download-primary">
-                                Descargar macOS Universal (.dmg)
-                            </a>
-                        </div>
-                    </div>
-                    <div class="hub-side-card">
-                        <h4 class="hub-side-title">Especificaciones</h4>
-                        <ul class="spec-list">
-                            <li><span class="check">✓</span> Versión: v0.2.46</li>
-                            <li><span class="check">✓</span> Aceleración Metal / Apple Silicon</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Linux Panel -->
-            <div class="hub-panel" id="panel-linux">
-                <div class="hub-grid">
-                    <div class="hub-main-card">
-                        <h3 class="hub-title">🐧 HiveBear para Linux</h3>
-                        <p class="hub-subtitle">Paquetes AppImage ejecutable sin instalación y .deb para Ubuntu/Debian.</p>
-                        <div class="hub-dl-buttons">
-                            <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x86_64.AppImage" class="btn-download-primary">
-                                Descargar AppImage (.AppImage)
-                            </a>
-                            <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x86_64.deb" class="btn-download-secondary">
-                                Paquete Debian (.deb)
-                            </a>
-                        </div>
-                    </div>
-                    <div class="hub-side-card">
-                        <h4 class="hub-side-title">Especificaciones</h4>
-                        <ul class="spec-list">
-                            <li><span class="check">✓</span> x86_64 / ARM64 Compatible</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Dual Economy & Monetization Plans Section -->
-        <section id="economy" class="app-previews-section">
-            <div class="section-header">
-                <span class="section-tag">⚖️ Economía Dual &amp; Planes</span>
-                <h2 class="section-title">Proof-of-Inference Karma &amp; Suscripciones VIP</h2>
-                <p class="section-subtitle">Gana prioridad máxima gratis compartiendo tu GPU/CPU con la red P2P, o adquiere acceso directo VIP si solo usas móvil o laptop ligera.</p>
-            </div>
-
-            <div class="app-previews-grid">
-                <div class="app-preview-card" id="economy-community" style="text-align: left;">
-                    <div class="app-preview-title" style="color: var(--emerald);">🌱 Community &amp; Miner — $0 / siempre</div>
-                    <div class="app-preview-desc">
-                        • Modelos locales GGUF ilimitados en PC y APK.<br>
-                        • <strong>P2P Wi-Fi Local (LAN) 100% gratis</strong> (0 Karma).<br>
-                        • Gana <strong>+1 Karma por cada 10 tokens</strong> servidos a otros nodos (firmado con Ed25519).<br>
-                        • Desbloquea <strong>VIP_ALPHA</strong> gratis al alcanzar 2,000 Karma.
-                    </div>
-                </div>
-                <div class="app-preview-card" id="economy-pro" style="text-align: left; border-color: rgba(0, 245, 212, 0.45);">
-                    <div class="app-preview-title" style="color: var(--cyan);">👑 Pro Pass (VIP Directo) — $9.99 / mes</div>
-                    <div class="app-preview-desc">
-                        • Rango <strong>VIP_ALPHA instantáneo</strong> sin necesidad de dejar tu PC minando.<br>
-                        • <strong>+5,000 Karma/mes</strong> recargados para usar GPUs remotas del enjambre (modelos 9B–70B).<br>
-                        • Prioridad #1 en la cola <code>BinaryHeap</code> de todos los workers.<br>
-                        • Ideal para usuarios que conectan solo desde smartphone o ultrabook.
-                    </div>
-                </div>
-                <div class="app-preview-card" id="economy-team" style="text-align: left;">
-                    <div class="app-preview-title" style="color: var(--magenta);">🛡️ Team &amp; Enterprise Hive — $19 / seat / mes</div>
-                    <div class="app-preview-desc">
-                        • Coordinador P2P privado aislado para tu empresa o estudio (Zero-Data-Leakage).<br>
-                        • Pool de Karma compartido entre todas las estaciones de trabajo y móviles del equipo.<br>
-                        • Servidor API local compatible con OpenAI / Ollama para Cursor, VS Code y agentes.<br>
-                        • Soporte dedicado y despliegue Docker en 5 segundos.
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Comparison Table Section - Fully Scrollable & Responsive -->
-        <section id="comparativa" class="comparison-section">
-            <div class="section-header">
-                <span class="section-tag">Ventajas</span>
-                <h2 class="section-title">¿Por qué HiveBear es Diferente?</h2>
-                <p class="section-subtitle">Desliza horizontalmente la tabla para comparar frente a otros proveedores.</p>
-            </div>
-
-            <div class="comp-table-wrapper">
-                <table class="comp-table">
+            <div class="table-wrap">
+                <table>
                     <thead>
                         <tr>
-                            <th>Característica</th>
-                            <th class="comp-highlight">🐻 HiveBear P2P (Termux & Desktop)</th>
-                            <th>APIs Centralizadas (OpenAI/Anthropic)</th>
-                            <th>Local Tradicional (Ollama)</th>
+                            <th>Capacidad</th>
+                            <th>Estado en v0.2.46</th>
+                            <th>Implementación Verificable</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td><strong>Privacidad de Datos</strong></td>
-                            <td class="comp-highlight"><span class="check-yes">✓ Cifrado E2EE QUIC</span></td>
-                            <td><span class="check-no">✗ Pasan por servidores centralizados</span></td>
-                            <td><span class="check-yes">✓ Local</span></td>
+                            <td><strong>Inferencia por capas (Pipeline)</strong></td>
+                            <td><span class="pill-ok">Implementado y Probado</span></td>
+                            <td><code>InferencePlan</code> + <code>MeshPipelineHandler</code> en <code>hivebear-mesh</code></td>
                         </tr>
                         <tr>
-                            <td><strong>Inferencia Distribuida</strong></td>
-                            <td class="comp-highlight"><span class="check-yes">✓ Múltiples nodos P2P</span></td>
-                            <td><span class="check-no">✗ No (Cloud cerrado)</span></td>
-                            <td><span class="check-no">✗ Solo hardware local</span></td>
+                            <td><strong>Recuperación automática + Checkpoints</strong></td>
+                            <td><span class="pill-ok">Implementado y Probado</span></td>
+                            <td><code>CheckpointStore</code> por <code>(token, capa)</code> + <code>PipelineRecoveryCoordinator</code></td>
                         </tr>
                         <tr>
-                            <td><strong>Costo de Uso</strong></td>
-                            <td class="comp-highlight"><span class="check-yes">✓ Gratuito (Sistema Karma)</span></td>
-                            <td><span class="check-no">✗ Pago por Token / Suscripción</span></td>
-                            <td><span class="check-yes">✓ Gratuito</span></td>
+                            <td><strong>Conectividad PC ↔ Android ↔ Termux</strong></td>
+                            <td><span class="pill-ok">Operativo LAN + 4G/5G</span></td>
+                            <td>Descubrimiento LAN + QUIC/STUN + HTTPS Relay firmado con Ed25519</td>
                         </tr>
                         <tr>
-                            <td><strong>Soporte Móvil Nativo / Termux</strong></td>
-                            <td class="comp-highlight"><span class="check-yes">✓ Termux Android Repo Oficial + APK</span></td>
-                            <td><span class="check-no">✗ Solo cliente Web/API</span></td>
-                            <td><span class="check-no">✗ Complejo de instalar</span></td>
+                            <td><strong>Recibos Karma anti-replay atómico</strong></td>
+                            <td><span class="pill-ok">Atómico (0 TOCTOU)</span></td>
+                            <td><code>WorkReceipt</code> Ed25519 + <code>DashMap::entry</code> + test multi-hilo de 16 reclamos</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Versionado y Auditoría CI</strong></td>
+                            <td><span class="pill-ok">Alineado v0.2.46</span></td>
+                            <td>Validación automática de versiones, <code>cargo deny</code>, <code>clippy -D warnings</code> y <code>npm audit</code></td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-        </section>
+        </div>
+    </section>
 
-        <!-- Community Manifesto -->
-        <section class="manifesto-card">
-            <h3 class="manifesto-title">
-                <img src="assets/logo.png" alt="Logo" style="width: 36px; height: 36px; border-radius: 8px;">
-                La Guarida de HiveBear (Nacida en Termux)
-            </h3>
-            <p class="manifesto-text">
-                "HiveBear nació en Android gracias a Termux. Creemos firmemente que la Inteligencia Artificial debe ser abierta, libre y accesible para todos. Comparte tu poder de cómputo libre, contribuye con código o únete a la conversación en GitHub."
-            </p>
-            <div class="manifesto-author">— @kuromi04 & la comunidad de HiveBear / TermuxHiveBear</div>
-        </section>
-
-    </main>
-
-    <!-- Footer -->
-    <footer class="footer">
+    <section id="descargas">
         <div class="container">
-            <div class="footer-grid">
-                <div class="footer-brand">
-                    <h4>🐻 HiveBear & TermuxHiveBear</h4>
-                    <p>Red P2P distribuida para cómputo e inferencia de Inteligencia Artificial abierta. Creado y mantenido por <a href="https://github.com/kuromi04" style="color: var(--cyan); text-decoration: none;">@kuromi04</a>.</p>
-                </div>
-                <div class="footer-col">
-                    <h5>Termux & Plataformas</h5>
-                    <ul>
-                        <li><a href="https://github.com/kuromi04/TermuxHiveBear" target="_blank" rel="noopener" style="color: var(--emerald); font-weight: 700;">📱 TermuxHiveBear Repo ⭐</a></li>
-                        <li><a href="#descargas" onclick="selectTab('windows')">Windows 10/11</a></li>
-                        <li><a href="#descargas" onclick="selectTab('android')">Android APK</a></li>
-                        <li><a href="#descargas" onclick="selectTab('mac')">macOS Universal</a></li>
-                    </ul>
-                </div>
-                <div class="footer-col">
-                    <h5>Recursos</h5>
-                    <ul>
-                        <li><a href="https://github.com/kuromi04/TermuxHiveBear" target="_blank" rel="noopener">Termux Installer Script</a></li>
-                        <li><a href="how-it-works.html">Cómo Funciona P2P</a></li>
-                        <li><a href="https://github.com/kuromi04/HiveBear/releases" target="_blank" rel="noopener">Lanzamientos & Tags</a></li>
-                    </ul>
-                </div>
-                <div class="footer-col">
-                    <h5>Proyectos @kuromi04</h5>
-                    <ul>
-                        <li><a href="https://github.com/kuromi04/TermuxHiveBear" target="_blank" rel="noopener">TermuxHiveBear (GitHub)</a></li>
-                        <li><a href="https://github.com/kuromi04/HiveBear" target="_blank" rel="noopener">HiveBear Desktop/Mobile Repo</a></li>
-                        <li><a href="https://github.com/kuromi04/HiveBear/blob/main/LICENSE" target="_blank" rel="noopener">Licencia MIT</a></li>
-                    </ul>
-                </div>
+            <div class="section-head">
+                <div class="section-kicker">Descargas Oficiales · v0.2.46</div>
+                <h2>Instala HiveBear en tu PC, móvil Android o Termux</h2>
+                <p>
+                    Todos los instaladores se compilan directamente desde este repositorio mediante GitHub Actions.
+                </p>
             </div>
 
-            <div class="footer-bottom">
-                <div>© 2026 HiveBear Project • Nido Oficial TermuxHiveBear.</div>
-                <div>Hecho con <span>♥</span> y Rust por <strong>@kuromi04</strong></div>
+            <div class="dl-grid">
+                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64-setup.exe">
+                    <div>
+                        <div class="dl-title">Windows (x64)</div>
+                        <div class="dl-meta">HiveBear-x64-setup.exe</div>
+                    </div>
+                    <span class="code-link">Descargar instalador →</span>
+                </a>
+
+                <a class="dl-card highlight" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk">
+                    <div>
+                        <div class="dl-title">Android ARM64 (Recomendado)</div>
+                        <div class="dl-meta">HiveBear-arm64.apk · WiFi + 4G/5G</div>
+                    </div>
+                    <span class="code-link" style="color: var(--accent-red-light);">Descargar APK →</span>
+                </a>
+
+                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.dmg">
+                    <div>
+                        <div class="dl-title">macOS (Apple Silicon / Intel)</div>
+                        <div class="dl-meta">HiveBear.dmg</div>
+                    </div>
+                    <span class="code-link">Descargar DMG →</span>
+                </a>
+
+                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x86_64.AppImage">
+                    <div>
+                        <div class="dl-title">Linux (AppImage)</div>
+                        <div class="dl-meta">HiveBear-x86_64.AppImage</div>
+                    </div>
+                    <span class="code-link">Descargar AppImage →</span>
+                </a>
+
+                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.apk">
+                    <div>
+                        <div class="dl-title">Android Universal</div>
+                        <div class="dl-meta">HiveBear.apk · Multi-ABI</div>
+                    </div>
+                    <span class="code-link">Descargar APK Universal →</span>
+                </a>
+
+                <a class="dl-card" href="https://github.com/kuromi04/TermuxHiveBear" target="_blank">
+                    <div>
+                        <div class="dl-title">Termux CLI (Android)</div>
+                        <div class="dl-meta">kuromi04/TermuxHiveBear</div>
+                    </div>
+                    <span class="code-link">Abrir repositorio Termux →</span>
+                </a>
+            </div>
+
+            <div class="cmd-box">
+                <span class="cmd-label">Instalación rápida CLI (Linux / macOS):</span>
+                curl -fsSL https://raw.githubusercontent.com/kuromi04/HiveBear/main/install.sh | bash
             </div>
         </div>
-    </footer>
+    </section>
+</main>
 
-    <!-- Smart Logic Script -->
-    <script>
-        // OS Auto Detection
-        (function() {
-            try {
-                const ua = navigator.userAgent || '';
-                let detectedOS = 'windows';
-                let downloadUrl = 'https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64-setup.exe';
-                let btnText = 'Descargar para Windows (v0.2.46)';
+<footer>
+    <div class="container footer-inner">
+        <div>
+            <strong>HiveBear v0.2.46</strong> · Mantenido por <a href="https://github.com/kuromi04" target="_blank" style="color: var(--accent-blue-light);">@kuromi04</a> · Licencia MIT
+        </div>
+        <div class="footer-links">
+            <a href="how-it-works.html">Cómo Funciona</a>
+            <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">KARMA_SPEC.md</a>
+            <a href="https://github.com/kuromi04/HiveBear/blob/main/SECURITY.md" target="_blank">Seguridad</a>
+            <a href="https://34-63-209-220.sslip.io/dashboard" target="_blank">Dashboard Red</a>
+            <a href="https://github.com/kuromi04/HiveBear" target="_blank">GitHub</a>
+        </div>
+    </div>
+</footer>
 
-                if (/android/i.test(ua)) {
-                    detectedOS = 'android';
-                    downloadUrl = 'https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.apk';
-                    btnText = 'Descargar APK Android (v0.2.46)';
-                } else if (/macintosh|mac os x/i.test(ua)) {
-                    detectedOS = 'mac';
-                    downloadUrl = 'https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.dmg';
-                    btnText = 'Descargar para Mac (.dmg)';
-                } else if (/linux/i.test(ua)) {
-                    detectedOS = 'linux';
-                    downloadUrl = 'https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x86_64.AppImage';
-                    btnText = 'Descargar AppImage (Linux)';
-                }
-
-                // Update Hero Button
-                const heroBtn = document.getElementById('hero-smart-btn');
-                const heroText = document.getElementById('hero-smart-text');
-                if (heroBtn && heroText) {
-                    heroBtn.href = downloadUrl;
-                    heroText.textContent = btnText;
-                }
-
-                // Show badge for detected OS and open matching download tab
-                const badge = document.getElementById('badge-os-' + detectedOS);
-                if (badge) badge.classList.add('visible');
-
-                selectTab(detectedOS);
-            } catch (e) {
-                console.debug(e);
-            }
-        })();
-
-        // Tab Switcher
-        function selectTab(tabId) {
-            const tabs = ['termux', 'windows', 'android', 'mac', 'linux'];
-            if (!tabs.includes(tabId)) return;
-
-            tabs.forEach(t => {
-                const btn = document.getElementById('tab-btn-' + t);
-                const panel = document.getElementById('panel-' + t);
-                if (btn) btn.classList.remove('active');
-                if (panel) panel.classList.remove('active');
-            });
-
-            const activeBtn = document.getElementById('tab-btn-' + tabId);
-            const activePanel = document.getElementById('panel-' + tabId);
-            if (activeBtn) activeBtn.classList.add('active');
-            if (activePanel) activePanel.classList.add('active');
-        }
-
-        // Terminal Switcher
-        function switchTerminalTab(tab, btn) {
-            document.querySelectorAll('.terminal-tab-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById('term-content-node').style.display = 'none';
-            document.getElementById('term-content-mesh').style.display = 'none';
-
-            if (tab === 'node') {
-                document.getElementById('term-content-node').style.display = 'block';
-            } else {
-                document.getElementById('term-content-mesh').style.display = 'block';
-            }
-            if (btn) btn.classList.add('active');
-        }
-
-        // Copy Helper
-        function copySnippet(text, el) {
-            navigator.clipboard.writeText(text).then(() => {
-                const orig = el.textContent;
-                el.textContent = '¡Copiado!';
-                el.style.background = 'var(--emerald)';
-                el.style.color = '#04060a';
-                setTimeout(() => {
-                    el.textContent = orig;
-                    el.style.background = '';
-                    el.style.color = '';
-                }, 2000);
-            });
-        }
-    </script>
 </body>
 </html>
