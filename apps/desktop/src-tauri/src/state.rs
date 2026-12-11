@@ -5,6 +5,7 @@ use hivebear_persistence::ChatDatabase;
 use hivebear_registry::Registry;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 /// An active connection session to a remote mesh peer for inference offloading.
@@ -232,6 +233,7 @@ pub struct AppState {
     pub http_client: reqwest::Client,
     pub mesh_node: Mutex<Option<Arc<MeshNode>>>,
     pub mesh_peer_connections: Mutex<HashMap<u64, MeshPeerSession>>,
+    pub active_streams: Mutex<HashMap<String, Arc<AtomicBool>>>,
 }
 
 impl AppState {
@@ -279,6 +281,7 @@ impl AppState {
             http_client: reqwest::Client::new(),
             mesh_node: Mutex::new(None),
             mesh_peer_connections: Mutex::new(HashMap::new()),
+            active_streams: Mutex::new(HashMap::new()),
         }
     }
 

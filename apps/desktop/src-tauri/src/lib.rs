@@ -87,6 +87,7 @@ pub fn run() {
             commands::registry::get_storage_report,
             commands::inference::load_model,
             commands::inference::stream_chat,
+            commands::inference::cancel_stream_chat,
             commands::inference::unload_model,
             commands::inference::list_loaded_models,
             commands::benchmark::run_benchmark,

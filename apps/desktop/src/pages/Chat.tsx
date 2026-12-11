@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useChat, useLoadedModels, useModelLoader } from "../hooks/useInference";
+import { isConversationStreaming, useChat, useLoadedModels, useModelLoader } from "../hooks/useInference";
 import { useInstalledModels } from "../hooks/useRegistry";
 import { useConversations } from "../hooks/useConversations";
 import ChatMessage from "../components/ChatMessage";
@@ -18,8 +18,13 @@ export default function Chat() {
   const { models: installed } = useInstalledModels();
   const { loading: modelLoading, error: loadError, load } = useModelLoader();
   const [activeHandleId, setActiveHandleId] = useState<number | null>(null);
+  // Conversation persistence (must come before useChat so streams bind to activeId)
+  const {
+    conversations, activeId, setActiveId, loading: convsLoading,
+    create, remove, rename, getMessages, addMessage, refresh: refreshConvs,
+  } = useConversations();
   const { messages, streaming, status, send, stop, regenerate, editAndResend, clear, setMessages } =
-    useChat(activeHandleId);
+    useChat(activeHandleId, activeId);
   const [input, setInput] = useState("");
   const [chatParams, setChatParams] = useState<ChatParams>({ ...DEFAULT_CHAT_PARAMS });
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -83,12 +88,6 @@ export default function Chat() {
     typeof window !== "undefined" ? window.innerWidth >= 768 : true
   );
 
-  // Conversation persistence
-  const {
-    conversations, activeId, setActiveId, loading: convsLoading,
-    create, remove, rename, getMessages, addMessage, refresh: refreshConvs,
-  } = useConversations();
-
   // Editing state
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editText, setEditText] = useState("");
@@ -114,27 +113,36 @@ export default function Chat() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Load messages when conversation changes
+  // Load messages when conversation changes (without clobbering background streams)
   useEffect(() => {
     if (!activeId) {
-      clear();
+      clear(null);
       return;
     }
-      (async () => {
-        try {
-          const persisted = await getMessages(activeId);
-          const displayMsgs: DisplayMessage[] = persisted.map((m) => {
-            const roleStr = String(m.role).toLowerCase();
-            return {
-              role: roleStr === "user" ? "user" : roleStr === "assistant" ? "assistant" : "system",
-              content: m.content,
-            };
-          });
-          setMessages(displayMsgs);
-        } catch (e) {
-          console.error("Failed to load messages:", e);
-        }
-      })();
+    if (isConversationStreaming(activeId)) {
+      return;
+    }
+    const targetId = activeId;
+    let cancelled = false;
+    (async () => {
+      try {
+        const persisted = await getMessages(targetId);
+        if (cancelled || isConversationStreaming(targetId)) return;
+        const displayMsgs: DisplayMessage[] = persisted.map((m) => {
+          const roleStr = String(m.role).toLowerCase();
+          return {
+            role: roleStr === "user" ? "user" : roleStr === "assistant" ? "assistant" : "system",
+            content: m.content,
+          };
+        });
+        setMessages(displayMsgs, targetId);
+      } catch (e) {
+        console.error("Failed to load messages:", e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [activeId, getMessages, clear, setMessages]);
 
   const handleSend = useCallback(async (text?: string) => {
@@ -156,23 +164,20 @@ export default function Chat() {
       }
     }
 
-    // Persist user message
+    // Persist user message immediately to its own conversation
     if (convId) {
       try { await addMessage(convId, "user", msgText); } catch { /* ignore */ }
     }
 
-    // Send via inference
+    // Send via isolated stream (backend persists the assistant reply directly into convId)
     const assistantReply = await send(msgText, {
       temperature: chatParams.temperature,
       maxTokens: chatParams.maxTokens,
+      conversationId: convId,
     });
 
-    // Persist assistant reply
     if (convId && assistantReply) {
-      try {
-        await addMessage(convId, "assistant", assistantReply);
-        refreshConvs();
-      } catch { /* ignore */ }
+      refreshConvs();
     }
   }, [input, activeId, loaded, activeHandleId, create, addMessage, send, refreshConvs, chatParams]);
 
@@ -183,7 +188,7 @@ export default function Chat() {
 
   const handleNewChat = useCallback(() => {
     setActiveId(null);
-    clear();
+    clear(null);
     setDrawerOpen(false);
   }, [setActiveId, clear]);
 
@@ -205,12 +210,9 @@ export default function Chat() {
       maxTokens: chatParams.maxTokens,
     });
     if (activeId && reply) {
-      try {
-        await addMessage(activeId, "assistant", reply);
-        refreshConvs();
-      } catch { /* ignore */ }
+      refreshConvs();
     }
-  }, [regenerate, activeId, addMessage, refreshConvs, chatParams]);
+  }, [regenerate, activeId, refreshConvs, chatParams]);
 
   const handleStartEdit = useCallback((index: number) => {
     setEditingIndex(index);
@@ -226,12 +228,9 @@ export default function Chat() {
     setEditingIndex(null);
     setEditText("");
     if (activeId && reply) {
-      try {
-        await addMessage(activeId, "assistant", reply);
-        refreshConvs();
-      } catch { /* ignore */ }
+      refreshConvs();
     }
-  }, [editingIndex, editText, editAndResend, activeId, addMessage, refreshConvs, chatParams]);
+  }, [editingIndex, editText, editAndResend, activeId, refreshConvs, chatParams]);
 
   // Derive model name for display
   const activeModel = loaded.find((m) => m.handle_id === activeHandleId);

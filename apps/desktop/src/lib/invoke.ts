@@ -134,8 +134,26 @@ export function loadModel(modelPath: string, contextLength?: number, gpuLayers?:
   return invoke("load_model", { modelPath, contextLength, gpuLayers });
 }
 
-export function streamChat(handleId: number, messages: ChatMessage[], temperature?: number, maxTokens?: number): Promise<string> {
-  return invoke("stream_chat", { handleId, messages, temperature, maxTokens });
+export function streamChat(
+  handleId: number,
+  messages: ChatMessage[],
+  temperature?: number,
+  maxTokens?: number,
+  streamId?: string,
+  conversationId?: string,
+): Promise<string> {
+  return invoke("stream_chat", {
+    handleId,
+    messages,
+    temperature,
+    maxTokens,
+    streamId,
+    conversationId,
+  });
+}
+
+export function cancelStreamChat(streamId?: string): Promise<void> {
+  return invoke("cancel_stream_chat", { streamId }, { silent: true });
 }
 
 export function unloadModel(handleId: number): Promise<void> {
