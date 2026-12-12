@@ -333,7 +333,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             interval.tick().await;
             let now = Instant::now();
             prune_state.nodes.retain(|id, entry| {
-                let active = now.duration_since(entry.last_seen) < Duration::from_secs(150);
+                let active = now.duration_since(entry.last_seen) < Duration::from_secs(45);
                 if !active {
                     info!("Pruning inactive node: {}", id);
                     prune_state.signals.remove(id);

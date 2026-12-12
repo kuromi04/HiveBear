@@ -76,6 +76,21 @@ pub fn run() {
 
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                let handle = window.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let state = handle.state::<AppState>();
+                    let node = {
+                        let mut guard = state.mesh_node.lock().unwrap_or_else(|e| e.into_inner());
+                        guard.take()
+                    };
+                    if let Some(n) = node {
+                        let _ = n.stop().await;
+                    }
+                });
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::profile::get_hardware_profile,
             commands::profile::get_recommendations,
