@@ -88,6 +88,12 @@ pub async fn list_agents(state: State<'_, AppState>) -> CmdResult<Vec<AgentProfi
                                         temperature: item["temperature"].as_f64().unwrap_or(0.6)
                                             as f32,
                                         mcp_tools: vec![],
+                                        pricing_mode: item["pricing_mode"]
+                                            .as_str()
+                                            .unwrap_or("free")
+                                            .to_string(),
+                                        price_karma: item["price_karma"].as_u64().unwrap_or(0),
+                                        price_usd: item["price_usd"].as_f64().unwrap_or(0.0) as f32,
                                     },
                                 );
                             }
@@ -104,6 +110,7 @@ pub async fn list_agents(state: State<'_, AppState>) -> CmdResult<Vec<AgentProfi
         .collect())
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn create_and_publish_agent(
     state: State<'_, AppState>,
@@ -113,6 +120,9 @@ pub async fn create_and_publish_agent(
     system_prompt: String,
     temperature: Option<f32>,
     publish_to_mesh: bool,
+    pricing_mode: Option<String>,
+    price_karma: Option<u64>,
+    price_usd: Option<f32>,
 ) -> CmdResult<AgentProfile> {
     let clean_name = name.trim().to_string();
     let clean_area = area.trim().to_string();
@@ -122,6 +132,10 @@ pub async fn create_and_publish_agent(
     }
 
     let id = slugify(&clean_name);
+    let mode = pricing_mode
+        .unwrap_or_else(|| "free".to_string())
+        .trim()
+        .to_lowercase();
     let profile = AgentProfile {
         id: id.clone(),
         name: clean_name.clone(),
@@ -134,6 +148,9 @@ pub async fn create_and_publish_agent(
         system_prompt: clean_prompt.clone(),
         temperature: temperature.unwrap_or(0.5).clamp(0.0, 2.0),
         mcp_tools: vec![],
+        pricing_mode: mode,
+        price_karma: price_karma.unwrap_or(0),
+        price_usd: price_usd.unwrap_or(0.0).clamp(0.0, 999.0),
     };
 
     let mut local = load_local_agents(&state.paths.data_dir);
@@ -163,10 +180,18 @@ pub async fn create_and_publish_agent(
                 "temperature": profile.temperature,
                 "author_node_id": identity.node_id.to_hex(),
                 "updated_ts": 0,
+                "pricing_mode": profile.pricing_mode,
+                "price_karma": profile.price_karma,
+                "price_usd": profile.price_usd,
             }))
             .send()
             .await
             .map_err(|e| format!("Guardado localmente, pero falló publicación en red: {e}"))?;
+        if resp.status() == reqwest::StatusCode::FORBIDDEN {
+            return Err(
+                "Regla de biblioteca: para publicar un agente de pago o Karma, primero debes publicar al menos 1 agente gratuito.".into(),
+            );
+        }
         if !resp.status().is_success() {
             return Err(format!(
                 "Guardado localmente, pero el coordinador rechazó la publicación ({}).",

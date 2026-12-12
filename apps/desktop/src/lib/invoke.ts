@@ -175,6 +175,9 @@ export function createAndPublishAgent(params: {
   systemPrompt: string;
   temperature?: number;
   publishToMesh: boolean;
+  pricingMode?: "free" | "karma" | "paid";
+  priceKarma?: number;
+  priceUsd?: number;
 }): Promise<AgentProfile> {
   return invoke("create_and_publish_agent", {
     name: params.name,
@@ -183,6 +186,9 @@ export function createAndPublishAgent(params: {
     systemPrompt: params.systemPrompt,
     temperature: params.temperature,
     publishToMesh: params.publishToMesh,
+    pricingMode: params.pricingMode,
+    priceKarma: params.priceKarma,
+    priceUsd: params.priceUsd,
   });
 }
 

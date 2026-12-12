@@ -182,6 +182,9 @@ export interface AgentProfile {
   system_prompt: string;
   temperature: number;
   mcp_tools: string[];
+  pricing_mode?: "free" | "karma" | "paid" | string;
+  price_karma?: number;
+  price_usd?: number;
 }
 
 export interface ModelInfo {

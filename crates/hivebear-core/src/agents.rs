@@ -15,6 +15,16 @@ pub struct AgentProfile {
     pub system_prompt: String,
     pub temperature: f32,
     pub mcp_tools: Vec<String>,
+    #[serde(default = "default_pricing_mode")]
+    pub pricing_mode: String,
+    #[serde(default)]
+    pub price_karma: u64,
+    #[serde(default)]
+    pub price_usd: f32,
+}
+
+fn default_pricing_mode() -> String {
+    "free".into()
 }
 
 /// Returns the built-in catalog of specialized agents.
@@ -28,6 +38,9 @@ pub fn builtin_agents() -> Vec<AgentProfile> {
             system_prompt: "You are HiveBear, a helpful, accurate, and concise AI assistant. Respond in the user's language.".into(),
             temperature: 0.7,
             mcp_tools: vec![],
+            pricing_mode: "free".into(),
+            price_karma: 0,
+            price_usd: 0.0,
         },
         AgentProfile {
             id: "coder".into(),
@@ -37,6 +50,9 @@ pub fn builtin_agents() -> Vec<AgentProfile> {
             system_prompt: "You are an expert software engineer. Provide clean, production-ready code, explain root causes clearly, and avoid unnecessary filler.".into(),
             temperature: 0.25,
             mcp_tools: vec!["filesystem".into(), "git".into()],
+            pricing_mode: "free".into(),
+            price_karma: 0,
+            price_usd: 0.0,
         },
         AgentProfile {
             id: "sysadmin".into(),
@@ -46,6 +62,9 @@ pub fn builtin_agents() -> Vec<AgentProfile> {
             system_prompt: "You are a senior Linux, Termux, and networking administrator. Give exact, safe shell commands and concise diagnostics.".into(),
             temperature: 0.2,
             mcp_tools: vec!["shell".into(), "network".into()],
+            pricing_mode: "free".into(),
+            price_karma: 0,
+            price_usd: 0.0,
         },
         AgentProfile {
             id: "analyst".into(),
@@ -55,6 +74,9 @@ pub fn builtin_agents() -> Vec<AgentProfile> {
             system_prompt: "You are a precise data and document analyst. Extract key facts, structure findings with bullet points, and never fabricate numbers.".into(),
             temperature: 0.3,
             mcp_tools: vec!["filesystem".into()],
+            pricing_mode: "free".into(),
+            price_karma: 0,
+            price_usd: 0.0,
         },
         AgentProfile {
             id: "voice".into(),
@@ -64,6 +86,9 @@ pub fn builtin_agents() -> Vec<AgentProfile> {
             system_prompt: "You are a voice-first assistant for walkieTermux. Reply in short, natural spoken sentences without markdown tables, code fences, or ASCII art.".into(),
             temperature: 0.6,
             mcp_tools: vec![],
+            pricing_mode: "free".into(),
+            price_karma: 0,
+            price_usd: 0.0,
         },
     ]
 }

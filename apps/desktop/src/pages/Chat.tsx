@@ -37,6 +37,9 @@ export default function Chat() {
   const [agentPrompt, setAgentPrompt] = useState("");
   const [agentTemp, setAgentTemp] = useState(0.5);
   const [agentPublish, setAgentPublish] = useState(true);
+  const [agentPricingMode, setAgentPricingMode] = useState<"free" | "karma" | "paid">("free");
+  const [agentPriceKarma, setAgentPriceKarma] = useState(5);
+  const [agentPriceUsd, setAgentPriceUsd] = useState(4.99);
   const [agentSaving, setAgentSaving] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -63,6 +66,9 @@ export default function Chat() {
         systemPrompt: agentPrompt,
         temperature: agentTemp,
         publishToMesh: agentPublish,
+        pricingMode: agentPricingMode,
+        priceKarma: agentPricingMode === "karma" ? agentPriceKarma : 0,
+        priceUsd: agentPricingMode === "paid" ? agentPriceUsd : 0,
       });
       setSelectedAgentId(created.id);
       setShowAgentModal(false);
@@ -76,7 +82,7 @@ export default function Chat() {
     } finally {
       setAgentSaving(false);
     }
-  }, [agentName, agentArea, agentDesc, agentPrompt, agentTemp, agentPublish, refreshAgents]);
+  }, [agentName, agentArea, agentDesc, agentPrompt, agentTemp, agentPublish, agentPricingMode, agentPriceKarma, agentPriceUsd, refreshAgents]);
 
   const activeAgent = agents.find((a) => a.id === selectedAgentId) ?? null;
 
@@ -341,6 +347,11 @@ export default function Chat() {
               >
                 {agents.map((ag) => (
                   <option key={ag.id} value={ag.id}>
+                    {ag.pricing_mode === "paid"
+                      ? `[PRO $${(ag.price_usd ?? 0).toFixed(0)}] `
+                      : ag.pricing_mode === "karma"
+                        ? `[${ag.price_karma ?? 0} K] `
+                        : ""}
                     {ag.area}: {ag.name}
                   </option>
                 ))}
@@ -734,6 +745,66 @@ export default function Chat() {
                   onChange={(e) => setAgentTemp(Number(e.target.value))}
                   className="w-36"
                 />
+              </div>
+              <div className="space-y-2 rounded-[var(--radius-md)] border border-border bg-surface-overlay p-2.5">
+                <label className="block text-[11px] font-medium text-text-secondary">
+                  Modalidad en Biblioteca
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setAgentPricingMode("free")}
+                    className={`rounded px-2 py-1.5 text-[11px] font-medium border ${agentPricingMode === "free" ? "border-paw-500 bg-paw-500/15 text-paw-400" : "border-border text-text-muted"}`}
+                  >
+                    Gratis
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAgentPricingMode("karma")}
+                    className={`rounded px-2 py-1.5 text-[11px] font-medium border ${agentPricingMode === "karma" ? "border-paw-500 bg-paw-500/15 text-paw-400" : "border-border text-text-muted"}`}
+                  >
+                    Por Karma
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAgentPricingMode("paid")}
+                    className={`rounded px-2 py-1.5 text-[11px] font-medium border ${agentPricingMode === "paid" ? "border-paw-500 bg-paw-500/15 text-paw-400" : "border-border text-text-muted"}`}
+                  >
+                    De Pago ($)
+                  </button>
+                </div>
+                {agentPricingMode === "karma" && (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] text-text-muted">Karma por consulta:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={1000}
+                      value={agentPriceKarma}
+                      onChange={(e) => setAgentPriceKarma(Number(e.target.value))}
+                      className="w-24 rounded border border-border bg-surface-raised px-2 py-1 text-xs text-text-primary"
+                    />
+                  </div>
+                )}
+                {agentPricingMode === "paid" && (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] text-text-muted">Precio mensual (USD):</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={999}
+                      step={0.5}
+                      value={agentPriceUsd}
+                      onChange={(e) => setAgentPriceUsd(Number(e.target.value))}
+                      className="w-24 rounded border border-border bg-surface-raised px-2 py-1 text-xs text-text-primary"
+                    />
+                  </div>
+                )}
+                {agentPricingMode !== "free" && (
+                  <p className="text-[10px] text-paw-400">
+                    Regla: para cobrar por un agente, primero debes tener al menos 1 agente gratuito publicado.
+                  </p>
+                )}
               </div>
               <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer">
                 <input

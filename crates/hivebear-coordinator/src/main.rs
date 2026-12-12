@@ -152,6 +152,16 @@ struct PublishedAgent {
     pub temperature: f32,
     pub author_node_id: String,
     pub updated_ts: u64,
+    #[serde(default = "default_agent_pricing")]
+    pub pricing_mode: String,
+    #[serde(default)]
+    pub price_karma: u64,
+    #[serde(default)]
+    pub price_usd: f32,
+}
+
+fn default_agent_pricing() -> String {
+    "free".into()
 }
 
 fn unix_now() -> u64 {
@@ -1155,6 +1165,25 @@ async fn publish_agent(
     if state.custom_agents.len() >= 256 && !state.custom_agents.contains_key(&agent.id) {
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
+
+    let mode = agent.pricing_mode.trim().to_lowercase();
+    if mode != "free" && mode != "karma" && mode != "paid" {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    agent.pricing_mode = mode.clone();
+
+    // Give-to-Earn rule: creators must publish at least 1 free agent before publishing a paid/karma agent.
+    if mode != "free" {
+        let has_free_agent = state.custom_agents.iter().any(|entry| {
+            let existing = entry.value();
+            existing.author_node_id == agent.author_node_id && existing.pricing_mode == "free"
+        });
+        if !has_free_agent {
+            return Err(StatusCode::FORBIDDEN);
+        }
+    }
+
+    agent.price_usd = agent.price_usd.clamp(0.0, 999.0);
     agent.temperature = agent.temperature.clamp(0.0, 2.0);
     agent.updated_ts = unix_now();
     state.custom_agents.insert(agent.id.clone(), agent.clone());
