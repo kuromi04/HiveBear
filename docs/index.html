@@ -123,6 +123,17 @@
 
         .nav-btn:hover { background: #fbbf24; transform: translateY(-1px); }
 
+        .mobile-cta {
+            display: none;
+            background: var(--amber);
+            color: #09090b;
+            font-weight: 700;
+            font-size: 0.82rem;
+            padding: 7px 13px;
+            border-radius: 6px;
+            white-space: nowrap;
+        }
+
         /* Hero */
         .hero {
             padding: 72px 0 68px;
@@ -419,8 +430,21 @@
         .foot-links a:hover { color: var(--text); }
 
         @media (max-width: 900px) {
-            .hero-grid, .grid-3, .grid-2, .dl-grid, .tech-body { grid-template-columns: 1fr; }
+            .wrap { padding: 0 16px; }
+            .topbar { height: 58px; }
+            .brand { gap: 9px; font-size: 1rem; }
+            .brand-logo-box { width: 32px; height: 32px; border-radius: 8px; }
             .nav { display: none; }
+            .mobile-cta { display: inline-flex; align-items: center; }
+            .hero { padding: 34px 0 44px; }
+            .hero-grid { grid-template-columns: 1fr; gap: 26px; }
+            .pill-badge { font-size: 0.74rem; padding: 5px 11px; margin-bottom: 14px; }
+            .hero h1 { font-size: 2rem; line-height: 1.12; }
+            .hero-sub { font-size: 0.98rem; margin-bottom: 22px; }
+            .cta-row .btn { width: 100%; padding: 13px 18px; }
+            .trust-row { gap: 10px 16px; font-size: 0.82rem; }
+            .hero-card { padding: 20px; }
+            .grid-3, .grid-2, .dl-grid, .tech-body { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -443,6 +467,7 @@
             <a href="dashboard.html">Red en Vivo</a>
             <a href="#descargas" class="nav-btn">Descargar Gratis</a>
         </nav>
+        <a href="#descargas" class="mobile-cta">Descargar ↓</a>
     </div>
 </header>
 
