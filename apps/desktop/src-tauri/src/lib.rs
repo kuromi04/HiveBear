@@ -105,6 +105,7 @@ pub fn run() {
             commands::inference::cancel_stream_chat,
             commands::inference::unload_model,
             commands::inference::list_loaded_models,
+            commands::agents::list_agents,
             commands::benchmark::run_benchmark,
             commands::benchmark::share_benchmark,
             commands::benchmark::get_community_benchmarks,

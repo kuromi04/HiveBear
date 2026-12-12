@@ -1,4 +1,5 @@
 pub mod account;
+pub mod agents;
 pub mod benchmark;
 pub mod chat;
 pub mod config;

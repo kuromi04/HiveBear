@@ -369,6 +369,10 @@ enum MeshAction {
         /// Temperature for sampling
         #[arg(long, default_value = "0.7")]
         temperature: f32,
+
+        /// Specialized agent profile ID (e.g. coder, sysadmin, analyst, voice)
+        #[arg(long)]
+        agent: Option<String>,
     },
 
     /// Leave the mesh
@@ -2151,8 +2155,9 @@ async fn cmd_mesh(action: MeshAction) {
             prompt,
             context_length,
             temperature,
+            agent,
         } => {
-            cmd_mesh_run(model, peer, prompt, context_length, temperature, hw).await;
+            cmd_mesh_run(model, peer, prompt, context_length, temperature, agent, hw).await;
         }
         MeshAction::Stop => {
             println!("Sending stop signal to running mesh node...");
@@ -2238,6 +2243,7 @@ async fn cmd_mesh_run(
     prompt: Option<String>,
     context_length: u32,
     temperature: f32,
+    agent: Option<String>,
     hw: hivebear_core::HardwareProfile,
 ) {
     use std::io::Write;
@@ -2380,9 +2386,22 @@ async fn cmd_mesh_run(
                     peer_addr
                 );
 
+                let selected_agent = agent.as_deref().and_then(hivebear_core::agents::find_agent);
+                if let Some(ref ag) = selected_agent {
+                    println!("  {} {} ({})", "Agent:".bold(), ag.name.cyan(), ag.area);
+                }
+
                 // Build messages JSON
                 let messages = if let Some(ref prompt_text) = prompt {
-                    vec![ChatMessage::user_text(prompt_text)]
+                    let expanded = expand_cli_attach(prompt_text);
+                    if let Some(ref ag) = selected_agent {
+                        vec![
+                            ChatMessage::System(ag.system_prompt.clone()),
+                            ChatMessage::user_text(&expanded),
+                        ]
+                    } else {
+                        vec![ChatMessage::user_text(&expanded)]
+                    }
                 } else {
                     println!(
                         "{}",
@@ -2392,6 +2411,9 @@ async fn cmd_mesh_run(
 
                     // Interactive loop over the mesh
                     let mut history: Vec<ChatMessage> = Vec::new();
+                    if let Some(ref ag) = selected_agent {
+                        history.push(ChatMessage::System(ag.system_prompt.clone()));
+                    }
                     loop {
                         print!("{} ", "mesh>".bold().magenta());
                         std::io::stdout().flush().ok();
