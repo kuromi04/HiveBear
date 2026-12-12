@@ -9,7 +9,8 @@ import ConversationDrawer from "../components/ConversationDrawer";
 import { DEFAULT_CHAT_PARAMS, type ChatParams } from "../components/ChatParamsPanel";
 import type { DisplayMessage } from "../hooks/useInference";
 import { PanelLeft, Plus, Loader, Sparkles, Globe, RefreshCw } from "lucide-react";
-import { connectMeshPeer, discoverMeshPeers, type DiscoveredMeshPeer } from "../lib/invoke";
+import { connectMeshPeer, discoverMeshPeers, listAgents, type DiscoveredMeshPeer } from "../lib/invoke";
+import type { AgentProfile } from "../types";
 import { EmptyState } from "../components/ui";
 
 export default function Chat() {
@@ -27,7 +28,19 @@ export default function Chat() {
     useChat(activeHandleId, activeId);
   const [input, setInput] = useState("");
   const [chatParams, setChatParams] = useState<ChatParams>({ ...DEFAULT_CHAT_PARAMS });
+  const [agents, setAgents] = useState<AgentProfile[]>([]);
+  const [selectedAgentId, setSelectedAgentId] = useState<string>("general");
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    listAgents()
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) setAgents(list);
+      })
+      .catch(() => { /* ignore */ });
+  }, []);
+
+  const activeAgent = agents.find((a) => a.id === selectedAgentId) ?? null;
 
   // Mesh PC connection state
   const [showMeshModal, setShowMeshModal] = useState(false);
@@ -171,15 +184,16 @@ export default function Chat() {
 
     // Send via isolated stream (backend persists the assistant reply directly into convId)
     const assistantReply = await send(msgText, {
-      temperature: chatParams.temperature,
+      temperature: activeAgent ? activeAgent.temperature : chatParams.temperature,
       maxTokens: chatParams.maxTokens,
       conversationId: convId,
+      systemPrompt: activeAgent?.system_prompt,
     });
 
     if (convId && assistantReply) {
       refreshConvs();
     }
-  }, [input, activeId, loaded, activeHandleId, create, addMessage, send, refreshConvs, chatParams]);
+  }, [input, activeId, loaded, activeHandleId, create, addMessage, send, refreshConvs, chatParams, activeAgent]);
 
   const handleLoadModel = useCallback(async (modelId: string) => {
     const result = await load(modelId);
@@ -280,6 +294,20 @@ export default function Chat() {
             </h1>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            {agents.length > 0 && (
+              <select
+                value={selectedAgentId}
+                onChange={(e) => setSelectedAgentId(e.target.value)}
+                title={activeAgent?.description || "Seleccionar agente especializado"}
+                className="max-w-[140px] sm:max-w-[180px] truncate rounded-[var(--radius-md)] border border-border bg-surface-raised px-2 py-1 text-xs font-medium text-text-primary outline-none focus:border-paw-500"
+              >
+                {agents.map((ag) => (
+                  <option key={ag.id} value={ag.id}>
+                    {ag.area}: {ag.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               onClick={() => setShowMeshModal(true)}
               className="interactive-hover flex items-center gap-1 rounded-[var(--radius-md)] border border-paw-500/30 bg-paw-500/10 px-2.5 py-1 text-xs font-medium text-paw-400 hover:bg-paw-500/20"

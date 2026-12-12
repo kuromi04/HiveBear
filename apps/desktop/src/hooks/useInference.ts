@@ -226,7 +226,7 @@ export function useChat(handleId: number | null, conversationId: string | null =
 
   const send = useCallback(async (
     text: string,
-    opts?: { temperature?: number; maxTokens?: number; conversationId?: string | null },
+    opts?: { temperature?: number; maxTokens?: number; conversationId?: string | null; systemPrompt?: string },
   ): Promise<string | null> => {
     const targetConvId = opts?.conversationId !== undefined ? opts.conversationId : conversationId;
     const targetKey = keyFor(targetConvId);
@@ -264,13 +264,16 @@ export function useChat(handleId: number | null, conversationId: string | null =
     const userMsg: DisplayMessage = { role: "user", content: text };
     const priorHistory = [...session.messages, userMsg];
 
-    const chatMessages: ChatMessage[] = priorHistory.map((m) => {
-      switch (m.role) {
-        case "system": return systemMessage(m.content);
-        case "assistant": return assistantMessage(m.content);
-        default: return userTextMessage(m.content);
-      }
-    });
+    const chatMessages: ChatMessage[] = [
+      ...(opts?.systemPrompt?.trim() ? [systemMessage(opts.systemPrompt.trim())] : []),
+      ...priorHistory.map((m) => {
+        switch (m.role) {
+          case "system": return systemMessage(m.content);
+          case "assistant": return assistantMessage(m.content);
+          default: return userTextMessage(m.content);
+        }
+      }),
+    ];
 
     session.messages = [...priorHistory, { role: "assistant", content: "" }];
     session.buffer = "";

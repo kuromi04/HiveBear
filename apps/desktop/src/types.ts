@@ -174,6 +174,16 @@ export interface LoadedModel {
   engine: string;
 }
 
+export interface AgentProfile {
+  id: string;
+  name: string;
+  area: string;
+  description: string;
+  system_prompt: string;
+  temperature: number;
+  mcp_tools: string[];
+}
+
 export interface ModelInfo {
   handle_id: number;
   model_path: string;

@@ -1,7 +1,7 @@
 import { invoke as rawInvoke } from "@tauri-apps/api/core";
 import { notify } from "../components/Toast";
 import type {
-  BenchmarkResult, ChatMessage, Config, Conversation, HardwareProfile, InstalledInfo,
+  AgentProfile, BenchmarkResult, ChatMessage, Config, Conversation, HardwareProfile, InstalledInfo,
   LoadedModel, MeshConfig, MeshStatus, ModelInfo, ModelMetadata, ModelRecommendation,
   PersistedMessage, SearchResult, StorageReport,
 } from "../types";
@@ -162,6 +162,10 @@ export function unloadModel(handleId: number): Promise<void> {
 
 export function listLoadedModels(): Promise<ModelInfo[]> {
   return invoke("list_loaded_models");
+}
+
+export function listAgents(): Promise<AgentProfile[]> {
+  return invoke("list_agents", undefined, { silent: true });
 }
 
 // ── Benchmark ──────────────────────────────────────────────────────
