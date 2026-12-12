@@ -50,7 +50,7 @@
 - 📖 **New Visual Documentation:** Read our [Beginner's Guide to HiveBear P2P Magic](docs/HOW_IT_WORKS.md).
 - 🚀 **hivebear-coordinator (P2P Signaling Server):** Dedicated, lightweight Rust HTTP server with Docker support to coordinate P2P mesh discovery, STUN hole-punching, and swarm matchmaking worldwide.
 - 🛡️ **Cybersecurity Hardened:** Mitigated Denial-of-Service (DoS) and memory leak risks by bounding signal buffers (max 50 queue per peer) and cleaning inactive state.
-- 📱 **Native Android APK (`v0.2.45`):** Dual signed (v1 + v2), responsive edge-to-edge UI, pure Rust Candle engine, WiFi Multicast discovery, and direct P2P LAN connection to desktop nodes.
+- 📱 **Native Android APK (`v0.2.47`):** Dual signed (v1 + v2), responsive edge-to-edge UI, pure Rust Candle engine, WiFi Multicast discovery, and direct P2P LAN + 4G/5G HTTPS Relay connection to desktop nodes.
 - 🔗 **Direct LAN P2P Offloading:** Stream tokens directly from desktop nodes to phones via local WiFi IP with QUIC TLS 1.3 even when offline or when cloud coordinators are unreachable.
 - 📱 **Termux & Mobile Integration ([TermuxHiveBear](https://github.com/kuromi04/TermuxHiveBear)):** Seamlessly connect Android smartphones running Termux to your desktop AI mesh network.
 - 📥 **HF Nested Path Download Fix:** Resolved `OS error 3` path errors when downloading HuggingFace models with subdirectories (`Q4_K_M/model.gguf`).
@@ -60,7 +60,7 @@
 
 ---
 
-### 📸 Official Screenshots (`v0.2.45` — Desktop `.exe` & Android `.apk`)
+### 📸 Official Screenshots (`v0.2.47` — Desktop `.exe` & Android `.apk`)
 
 | 🪟 Desktop Dashboard & Live Karma | 🌐 P2P Mesh & Karma Leaderboard | 📱 Android APK (`PC Mesh` & Local GGUF) |
 | :---: | :---: | :---: |
