@@ -9,7 +9,7 @@ import ConversationDrawer from "../components/ConversationDrawer";
 import { DEFAULT_CHAT_PARAMS, type ChatParams } from "../components/ChatParamsPanel";
 import type { DisplayMessage } from "../hooks/useInference";
 import { PanelLeft, Plus, Loader, Sparkles, Globe, RefreshCw } from "lucide-react";
-import { connectMeshPeer, discoverMeshPeers, listAgents, type DiscoveredMeshPeer } from "../lib/invoke";
+import { connectMeshPeer, createAndPublishAgent, discoverMeshPeers, listAgents, type DiscoveredMeshPeer } from "../lib/invoke";
 import type { AgentProfile } from "../types";
 import { EmptyState } from "../components/ui";
 
@@ -30,15 +30,53 @@ export default function Chat() {
   const [chatParams, setChatParams] = useState<ChatParams>({ ...DEFAULT_CHAT_PARAMS });
   const [agents, setAgents] = useState<AgentProfile[]>([]);
   const [selectedAgentId, setSelectedAgentId] = useState<string>("general");
+  const [showAgentModal, setShowAgentModal] = useState(false);
+  const [agentName, setAgentName] = useState("");
+  const [agentArea, setAgentArea] = useState("");
+  const [agentDesc, setAgentDesc] = useState("");
+  const [agentPrompt, setAgentPrompt] = useState("");
+  const [agentTemp, setAgentTemp] = useState(0.5);
+  const [agentPublish, setAgentPublish] = useState(true);
+  const [agentSaving, setAgentSaving] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  const refreshAgents = useCallback(() => {
     listAgents()
       .then((list) => {
         if (Array.isArray(list) && list.length > 0) setAgents(list);
       })
       .catch(() => { /* ignore */ });
   }, []);
+
+  useEffect(() => {
+    refreshAgents();
+  }, [refreshAgents]);
+
+  const handleSaveAgent = useCallback(async () => {
+    if (!agentName.trim() || !agentArea.trim() || !agentPrompt.trim()) return;
+    setAgentSaving(true);
+    try {
+      const created = await createAndPublishAgent({
+        name: agentName,
+        area: agentArea,
+        description: agentDesc,
+        systemPrompt: agentPrompt,
+        temperature: agentTemp,
+        publishToMesh: agentPublish,
+      });
+      setSelectedAgentId(created.id);
+      setShowAgentModal(false);
+      setAgentName("");
+      setAgentArea("");
+      setAgentDesc("");
+      setAgentPrompt("");
+      refreshAgents();
+    } catch {
+      // toast handled by invoke()
+    } finally {
+      setAgentSaving(false);
+    }
+  }, [agentName, agentArea, agentDesc, agentPrompt, agentTemp, agentPublish, refreshAgents]);
 
   const activeAgent = agents.find((a) => a.id === selectedAgentId) ?? null;
 
@@ -308,6 +346,13 @@ export default function Chat() {
                 ))}
               </select>
             )}
+            <button
+              onClick={() => setShowAgentModal(true)}
+              className="interactive-hover rounded-[var(--radius-md)] border border-border bg-surface-raised px-2 py-1 text-xs font-medium text-text-secondary hover:border-paw-500/40 hover:text-text-primary"
+              title="Crear o publicar un agente especializado"
+            >
+              + Agente
+            </button>
             <button
               onClick={() => setShowMeshModal(true)}
               className="interactive-hover flex items-center gap-1 rounded-[var(--radius-md)] border border-paw-500/30 bg-paw-500/10 px-2.5 py-1 text-xs font-medium text-paw-400 hover:bg-paw-500/20"
@@ -621,6 +666,98 @@ export default function Chat() {
               >
                 {meshConnecting ? <Loader size={12} className="animate-spin" /> : <Globe size={12} />}
                 {meshConnecting ? "Conectando…" : "Conectar y Chatear"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showAgentModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[var(--radius-lg)] border border-border bg-surface-raised p-4 sm:p-5 shadow-xl">
+            <h3 className="text-sm sm:text-base font-semibold text-text-primary">
+              Crear y Publicar Agente Especializado
+            </h3>
+            <p className="mt-1 text-xs text-text-muted">
+              Guarda tu agente en este dispositivo o publícalo en la red Mesh para que otros dispositivos lo usen.
+            </p>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="text-[11px] font-medium text-text-secondary">Nombre del agente</label>
+                <input
+                  type="text"
+                  value={agentName}
+                  onChange={(e) => setAgentName(e.target.value)}
+                  placeholder="ej. Experto en Contabilidad"
+                  className="mt-1 w-full rounded-[var(--radius-md)] border border-border bg-surface-overlay px-3 py-2 text-xs text-text-primary focus:border-paw-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-text-secondary">Área / Especialidad</label>
+                <input
+                  type="text"
+                  value={agentArea}
+                  onChange={(e) => setAgentArea(e.target.value)}
+                  placeholder="ej. Finanzas, Legal, Soporte, DevOps"
+                  className="mt-1 w-full rounded-[var(--radius-md)] border border-border bg-surface-overlay px-3 py-2 text-xs text-text-primary focus:border-paw-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-text-secondary">Descripción corta (opcional)</label>
+                <input
+                  type="text"
+                  value={agentDesc}
+                  onChange={(e) => setAgentDesc(e.target.value)}
+                  placeholder="¿Para qué sirve este agente?"
+                  className="mt-1 w-full rounded-[var(--radius-md)] border border-border bg-surface-overlay px-3 py-2 text-xs text-text-primary focus:border-paw-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-text-secondary">Instrucciones (System Prompt)</label>
+                <textarea
+                  rows={4}
+                  value={agentPrompt}
+                  onChange={(e) => setAgentPrompt(e.target.value)}
+                  placeholder="Eres un especialista en..."
+                  className="mt-1 w-full rounded-[var(--radius-md)] border border-border bg-surface-overlay px-3 py-2 text-xs text-text-primary focus:border-paw-500 focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <label className="text-[11px] font-medium text-text-secondary">
+                  Temperatura ({agentTemp.toFixed(2)})
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={1.5}
+                  step={0.05}
+                  value={agentTemp}
+                  onChange={(e) => setAgentTemp(Number(e.target.value))}
+                  className="w-36"
+                />
+              </div>
+              <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={agentPublish}
+                  onChange={(e) => setAgentPublish(e.target.checked)}
+                />
+                <span>Publicar en la red Mesh (visible para otros dispositivos)</span>
+              </label>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                disabled={agentSaving}
+                onClick={() => setShowAgentModal(false)}
+                className="rounded-[var(--radius-md)] px-3 py-1.5 text-xs text-text-muted hover:bg-surface-overlay"
+              >
+                Cancelar
+              </button>
+              <button
+                disabled={agentSaving || !agentName.trim() || !agentArea.trim() || !agentPrompt.trim()}
+                onClick={handleSaveAgent}
+                className="rounded-[var(--radius-md)] bg-paw-500 px-4 py-1.5 text-xs font-semibold text-black hover:bg-paw-400 disabled:opacity-50"
+              >
+                {agentSaving ? "Guardando…" : agentPublish ? "Guardar y Publicar" : "Guardar Local"}
               </button>
             </div>
           </div>

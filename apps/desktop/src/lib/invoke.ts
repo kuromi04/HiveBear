@@ -168,6 +168,24 @@ export function listAgents(): Promise<AgentProfile[]> {
   return invoke("list_agents", undefined, { silent: true });
 }
 
+export function createAndPublishAgent(params: {
+  name: string;
+  area: string;
+  description: string;
+  systemPrompt: string;
+  temperature?: number;
+  publishToMesh: boolean;
+}): Promise<AgentProfile> {
+  return invoke("create_and_publish_agent", {
+    name: params.name,
+    area: params.area,
+    description: params.description,
+    systemPrompt: params.systemPrompt,
+    temperature: params.temperature,
+    publishToMesh: params.publishToMesh,
+  });
+}
+
 // ── Benchmark ──────────────────────────────────────────────────────
 
 export function runBenchmark(durationSecs?: number): Promise<BenchmarkResult | null> {

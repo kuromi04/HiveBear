@@ -136,8 +136,22 @@ struct CoordinatorState {
     processed_receipts: DashMap<String, u64>,
     /// Rolling hourly rate limit per `(client, worker)` pair: `(window_start_ts, karma_earned)`
     pair_hourly_karma: DashMap<String, (u64, i64)>,
+    /// Community-published specialized agents: `agent_id` -> profile
+    custom_agents: DashMap<String, PublishedAgent>,
     last_decay_ts: AtomicU64,
     ledger_path: PathBuf,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PublishedAgent {
+    pub id: String,
+    pub name: String,
+    pub area: String,
+    pub description: String,
+    pub system_prompt: String,
+    pub temperature: f32,
+    pub author_node_id: String,
+    pub updated_ts: u64,
 }
 
 fn unix_now() -> u64 {
@@ -203,6 +217,7 @@ impl CoordinatorState {
             relay_results: DashMap::new(),
             processed_receipts,
             pair_hourly_karma: DashMap::new(),
+            custom_agents: DashMap::new(),
             last_decay_ts: AtomicU64::new(last_decay_ts),
             ledger_path,
         }
@@ -387,6 +402,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/relay/poll", get(relay_poll))
         .route("/relay/reply", post(relay_reply))
         .route("/relay/result", get(relay_result))
+        .route("/agents", get(list_published_agents).post(publish_agent))
         .layer(DefaultBodyLimit::max(MAX_HTTP_BODY_BYTES))
         .layer(cors)
         .with_state(state);
@@ -1108,6 +1124,41 @@ async fn relay_result(
     // Only the requesting client may read the answer.
     require_signed(&headers, &r.client_node_id, "relay-result")?;
     Ok(Json(r.value().clone()))
+}
+
+async fn list_published_agents(State(state): State<SharedState>) -> Json<serde_json::Value> {
+    let agents: Vec<PublishedAgent> = state
+        .custom_agents
+        .iter()
+        .map(|e| e.value().clone())
+        .collect();
+    Json(json!({ "agents": agents }))
+}
+
+async fn publish_agent(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(mut agent): Json<PublishedAgent>,
+) -> Result<Json<PublishedAgent>, StatusCode> {
+    require_signed(&headers, &agent.author_node_id, "publish-agent")?;
+    if agent.id.trim().is_empty()
+        || agent.id.len() > 64
+        || agent.name.trim().is_empty()
+        || agent.name.len() > 64
+        || agent.area.trim().is_empty()
+        || agent.area.len() > 40
+        || agent.system_prompt.trim().is_empty()
+        || agent.system_prompt.len() > 4000
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    if state.custom_agents.len() >= 256 && !state.custom_agents.contains_key(&agent.id) {
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    agent.temperature = agent.temperature.clamp(0.0, 2.0);
+    agent.updated_ts = unix_now();
+    state.custom_agents.insert(agent.id.clone(), agent.clone());
+    Ok(Json(agent))
 }
 
 #[cfg(test)]
