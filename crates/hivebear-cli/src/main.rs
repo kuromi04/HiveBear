@@ -2432,32 +2432,59 @@ async fn cmd_mesh_run(
                         // Stream tokens back
                         let mut response_text = String::new();
                         let mut tokens_received: u64 = 0;
+                        let mut showed_loading = false;
                         loop {
                             match transport.recv().await {
-                                Ok((_from, hivebear_mesh::transport::protocol::MeshMessage::InferenceToken {
-                                    text, is_done, ..
-                                })) => {
-                                    if is_done { break; }
+                                Ok((
+                                    _from,
+                                    hivebear_mesh::transport::protocol::MeshMessage::InferenceToken {
+                                        session_id: sid,
+                                        text,
+                                        is_done,
+                                        ..
+                                    },
+                                )) if sid == session_id => {
+                                    if is_done {
+                                        break;
+                                    }
+                                    if text.is_empty() {
+                                        if !showed_loading {
+                                            print!("{}", "[Cargando modelo en PC...] ".dimmed());
+                                            std::io::stdout().flush().ok();
+                                            showed_loading = true;
+                                        }
+                                        continue;
+                                    }
                                     tokens_received = tokens_received.saturating_add(1);
                                     print!("{}", text);
                                     std::io::stdout().flush().ok();
                                     response_text.push_str(&text);
                                 }
-                                Ok((_from, hivebear_mesh::transport::protocol::MeshMessage::InferenceComplete {
-                                    error, ..
-                                })) => {
+                                Ok((
+                                    _from,
+                                    hivebear_mesh::transport::protocol::MeshMessage::InferenceComplete {
+                                        session_id: sid,
+                                        error,
+                                        ..
+                                    },
+                                )) if sid == session_id => {
                                     if let Some(err) = error {
                                         eprintln!("\n{}: {err}", "Remote error".red());
                                     }
                                     break;
                                 }
-                                Ok((_from, hivebear_mesh::transport::protocol::MeshMessage::Error {
-                                    message, ..
-                                })) => {
+                                Ok((
+                                    _from,
+                                    hivebear_mesh::transport::protocol::MeshMessage::Error {
+                                        session_id: sid,
+                                        message,
+                                        ..
+                                    },
+                                )) if sid.is_none() || sid == Some(session_id) => {
                                     eprintln!("\n{}: {message}", "Peer error".red());
                                     break;
                                 }
-                                Ok(_) => continue, // Ignore other messages
+                                Ok(_) => continue, // Ignore keepalives/messages from other sessions
                                 Err(e) => {
                                     eprintln!("\n{}: {e}", "Transport error".red());
                                     break;
@@ -2466,6 +2493,11 @@ async fn cmd_mesh_run(
                         }
                         println!();
                         println!();
+
+                        if response_text.trim().is_empty() {
+                            // Remove unanswered user prompt so history stays alternating
+                            history.pop();
+                        }
 
                         if tokens_received > 0 && identity.node_id != peer_id {
                             let coord_url = hivebear_core::config::Config::load()
