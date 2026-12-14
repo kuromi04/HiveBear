@@ -138,6 +138,8 @@ struct CoordinatorState {
     pair_hourly_karma: DashMap<String, (u64, i64)>,
     /// Community-published specialized agents: `agent_id` -> profile
     custom_agents: DashMap<String, PublishedAgent>,
+    /// Distinct reporter node IDs per agent_id (auto-hides at >= 3 reports)
+    agent_reports: DashMap<String, std::collections::HashSet<String>>,
     last_decay_ts: AtomicU64,
     ledger_path: PathBuf,
 }
@@ -158,6 +160,8 @@ struct PublishedAgent {
     pub price_karma: u64,
     #[serde(default)]
     pub price_usd: f32,
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 fn default_agent_pricing() -> String {
@@ -228,6 +232,7 @@ impl CoordinatorState {
             processed_receipts,
             pair_hourly_karma: DashMap::new(),
             custom_agents: DashMap::new(),
+            agent_reports: DashMap::new(),
             last_decay_ts: AtomicU64::new(last_decay_ts),
             ledger_path,
         }
@@ -414,6 +419,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/relay/result", get(relay_result))
         .route("/agents", get(list_published_agents).post(publish_agent))
         .route("/agents/use", post(use_published_agent))
+        .route("/agents/report", post(report_published_agent))
+        .route("/agents/{id}", axum::routing::delete(admin_delete_agent))
         .layer(DefaultBodyLimit::max(MAX_HTTP_BODY_BYTES))
         .layer(cors)
         .with_state(state);
@@ -1137,10 +1144,23 @@ async fn relay_result(
     Ok(Json(r.value().clone()))
 }
 
+const MAX_AGENTS_PER_AUTHOR: usize = 5;
+const MIN_AGENT_PROMPT_CHARS: usize = 40;
+const MIN_KARMA_FOR_PAID_AGENT: i64 = 10;
+const AGENT_AUTO_HIDE_REPORTS: usize = 3;
+
+fn contains_blocked_spam(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    ["http://", "https://", "t.me/", "bit.ly/", "tinyurl.com/"]
+        .iter()
+        .any(|pat| lower.contains(pat))
+}
+
 async fn list_published_agents(State(state): State<SharedState>) -> Json<serde_json::Value> {
     let agents: Vec<PublishedAgent> = state
         .custom_agents
         .iter()
+        .filter(|e| !e.value().hidden)
         .map(|e| e.value().clone())
         .collect();
     Json(json!({ "agents": agents }))
@@ -1158,12 +1178,26 @@ async fn publish_agent(
         || agent.name.len() > 64
         || agent.area.trim().is_empty()
         || agent.area.len() > 40
-        || agent.system_prompt.trim().is_empty()
+        || agent.system_prompt.trim().chars().count() < MIN_AGENT_PROMPT_CHARS
         || agent.system_prompt.len() > 4000
     {
         return Err(StatusCode::BAD_REQUEST);
     }
+    if contains_blocked_spam(&agent.name)
+        || contains_blocked_spam(&agent.description)
+        || contains_blocked_spam(&agent.system_prompt)
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
     if state.custom_agents.len() >= 256 && !state.custom_agents.contains_key(&agent.id) {
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    let author_count = state
+        .custom_agents
+        .iter()
+        .filter(|e| e.value().author_node_id == agent.author_node_id && e.key() != &agent.id)
+        .count();
+    if author_count >= MAX_AGENTS_PER_AUTHOR {
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
 
@@ -1173,22 +1207,91 @@ async fn publish_agent(
     }
     agent.pricing_mode = mode.clone();
 
-    // Give-to-Earn rule: creators must publish at least 1 free agent before publishing a paid/karma agent.
+    // Give-to-Earn + Anti-Sybil rule: creators must have >= 10 Karma and >= 1 active free agent
+    // before publishing a paid/karma agent.
     if mode != "free" {
+        let author_karma = state
+            .karma
+            .get(&agent.author_node_id)
+            .map(|v| *v)
+            .unwrap_or(0);
         let has_free_agent = state.custom_agents.iter().any(|entry| {
             let existing = entry.value();
-            existing.author_node_id == agent.author_node_id && existing.pricing_mode == "free"
+            existing.author_node_id == agent.author_node_id
+                && existing.pricing_mode == "free"
+                && !existing.hidden
         });
-        if !has_free_agent {
+        if author_karma < MIN_KARMA_FOR_PAID_AGENT || !has_free_agent {
             return Err(StatusCode::FORBIDDEN);
         }
     }
 
+    agent.hidden = false;
     agent.price_usd = agent.price_usd.clamp(0.0, 999.0);
     agent.temperature = agent.temperature.clamp(0.0, 2.0);
     agent.updated_ts = unix_now();
     state.custom_agents.insert(agent.id.clone(), agent.clone());
     Ok(Json(agent))
+}
+
+#[derive(Deserialize)]
+struct ReportAgentRequest {
+    agent_id: String,
+    reporter_node_id: String,
+}
+
+async fn report_published_agent(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<ReportAgentRequest>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    require_signed(&headers, &req.reporter_node_id, "report-agent")?;
+    if !state.custom_agents.contains_key(&req.agent_id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let count = {
+        let mut set = state.agent_reports.entry(req.agent_id.clone()).or_default();
+        set.insert(req.reporter_node_id);
+        set.len()
+    };
+    let mut hidden = false;
+    if count >= AGENT_AUTO_HIDE_REPORTS {
+        if let Some(mut ag) = state.custom_agents.get_mut(&req.agent_id) {
+            ag.hidden = true;
+            hidden = true;
+        }
+    }
+    Ok(Json(json!({
+        "status": "ok",
+        "reports": count,
+        "hidden": hidden
+    })))
+}
+
+async fn admin_delete_agent(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    axum::extract::Path(agent_id): axum::extract::Path<String>,
+) -> StatusCode {
+    let Ok(expected) = std::env::var("HIVEBEAR_ADMIN_TOKEN") else {
+        return StatusCode::SERVICE_UNAVAILABLE;
+    };
+    if expected.trim().is_empty() {
+        return StatusCode::SERVICE_UNAVAILABLE;
+    }
+    let provided = headers
+        .get("x-admin-token")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if provided != expected {
+        return StatusCode::UNAUTHORIZED;
+    }
+    state.agent_reports.remove(&agent_id);
+    if state.custom_agents.remove(&agent_id).is_some() {
+        StatusCode::OK
+    } else {
+        StatusCode::NOT_FOUND
+    }
 }
 
 #[derive(Deserialize)]
