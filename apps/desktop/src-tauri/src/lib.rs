@@ -107,6 +107,7 @@ pub fn run() {
             commands::inference::list_loaded_models,
             commands::agents::list_agents,
             commands::agents::create_and_publish_agent,
+            commands::agents::charge_agent_karma,
             commands::benchmark::run_benchmark,
             commands::benchmark::share_benchmark,
             commands::benchmark::get_community_benchmarks,

@@ -9,7 +9,7 @@ import ConversationDrawer from "../components/ConversationDrawer";
 import { DEFAULT_CHAT_PARAMS, type ChatParams } from "../components/ChatParamsPanel";
 import type { DisplayMessage } from "../hooks/useInference";
 import { PanelLeft, Plus, Loader, Sparkles, Globe, RefreshCw } from "lucide-react";
-import { connectMeshPeer, createAndPublishAgent, discoverMeshPeers, listAgents, type DiscoveredMeshPeer } from "../lib/invoke";
+import { chargeAgentKarma, connectMeshPeer, createAndPublishAgent, discoverMeshPeers, listAgents, type DiscoveredMeshPeer } from "../lib/invoke";
 import type { AgentProfile } from "../types";
 import { EmptyState } from "../components/ui";
 
@@ -205,6 +205,17 @@ export default function Chat() {
   const handleSend = useCallback(async (text?: string) => {
     const msgText = (text ?? input).trim();
     if (!msgText) return;
+
+    // Charge Karma before sending if the selected agent uses Karma pricing
+    if (activeAgent && activeAgent.pricing_mode === "karma" && (activeAgent.price_karma ?? 0) > 0) {
+      try {
+        await chargeAgentKarma(activeAgent.id);
+      } catch {
+        // Error toast already shown by invoke() (e.g. 402 Insufficient Karma)
+        return;
+      }
+    }
+
     if (!text) setInput("");
 
     // Auto-create conversation if none is active

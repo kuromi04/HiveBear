@@ -413,6 +413,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/relay/reply", post(relay_reply))
         .route("/relay/result", get(relay_result))
         .route("/agents", get(list_published_agents).post(publish_agent))
+        .route("/agents/use", post(use_published_agent))
         .layer(DefaultBodyLimit::max(MAX_HTTP_BODY_BYTES))
         .layer(cors)
         .with_state(state);
@@ -1188,6 +1189,73 @@ async fn publish_agent(
     agent.updated_ts = unix_now();
     state.custom_agents.insert(agent.id.clone(), agent.clone());
     Ok(Json(agent))
+}
+
+#[derive(Deserialize)]
+struct UseAgentRequest {
+    agent_id: String,
+    buyer_node_id: String,
+}
+
+async fn use_published_agent(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<UseAgentRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    require_signed(&headers, &req.buyer_node_id, "use-agent")
+        .map_err(|s| (s, "Firma Ed25519 inválida para usar agente".to_string()))?;
+
+    let Some(agent_ref) = state.custom_agents.get(&req.agent_id) else {
+        // Built-in or local agent: no coordinator charge
+        return Ok(Json(json!({ "status": "ok", "charged_karma": 0 })));
+    };
+    let agent = agent_ref.value().clone();
+    drop(agent_ref);
+
+    if agent.pricing_mode != "karma"
+        || agent.price_karma == 0
+        || agent.author_node_id == req.buyer_node_id
+    {
+        return Ok(Json(json!({ "status": "ok", "charged_karma": 0 })));
+    }
+
+    let cost = agent.price_karma as i64;
+    let buyer_balance = {
+        let mut buyer_entry = state.karma.entry(req.buyer_node_id.clone()).or_insert(0);
+        if *buyer_entry < cost {
+            return Err((
+                StatusCode::PAYMENT_REQUIRED,
+                format!(
+                    "Saldo de Karma insuficiente: necesitas {} Karma para usar '{}' (tienes {}).",
+                    cost, agent.name, *buyer_entry
+                ),
+            ));
+        }
+        *buyer_entry -= cost;
+        *buyer_entry
+    };
+
+    let author_balance = {
+        let mut author_entry = state.karma.entry(agent.author_node_id.clone()).or_insert(0);
+        *author_entry += cost;
+        *author_entry
+    };
+
+    if let Some(mut b_dev) = state.devices.get_mut(&req.buyer_node_id) {
+        b_dev.karma_spent += cost;
+    }
+    if let Some(mut a_dev) = state.devices.get_mut(&agent.author_node_id) {
+        a_dev.karma_earned += cost;
+    }
+    state.persist_ledger();
+
+    Ok(Json(json!({
+        "status": "ok",
+        "charged_karma": cost,
+        "buyer_balance": buyer_balance,
+        "author_balance": author_balance,
+        "author_node_id": agent.author_node_id
+    })))
 }
 
 #[cfg(test)]

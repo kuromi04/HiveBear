@@ -192,6 +192,10 @@ export function createAndPublishAgent(params: {
   });
 }
 
+export function chargeAgentKarma(agentId: string): Promise<number> {
+  return invoke("charge_agent_karma", { agentId });
+}
+
 // ── Benchmark ──────────────────────────────────────────────────────
 
 export function runBenchmark(durationSecs?: number): Promise<BenchmarkResult | null> {

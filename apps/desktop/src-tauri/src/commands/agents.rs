@@ -202,3 +202,45 @@ pub async fn create_and_publish_agent(
 
     Ok(profile)
 }
+
+#[tauri::command]
+pub async fn charge_agent_karma(state: State<'_, AppState>, agent_id: String) -> CmdResult<i64> {
+    let coord_url = {
+        let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        cfg.mesh.normalized_coordination_server()
+    };
+    if coord_url.trim().is_empty() {
+        return Ok(0);
+    }
+
+    let identity_path = state.paths.data_dir.join("node_identity.key");
+    let identity = hivebear_mesh::NodeIdentity::load_or_generate(&identity_path)
+        .unwrap_or_else(|_| hivebear_mesh::NodeIdentity::generate());
+    let url = format!("{}/agents/use", coord_url.trim_end_matches('/'));
+    let resp = state
+        .http_client
+        .post(&url)
+        .headers(crate::state::relay_sig_headers(&identity, "use-agent"))
+        .json(&serde_json::json!({
+            "agent_id": agent_id,
+            "buyer_node_id": identity.node_id.to_hex(),
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("No se pudo verificar el cobro de Karma del agente: {e}"))?;
+
+    if resp.status() == reqwest::StatusCode::PAYMENT_REQUIRED {
+        let msg = resp.text().await.unwrap_or_else(|_| {
+            "Saldo de Karma insuficiente para usar este agente. Comparte tu PC para ganar Karma."
+                .into()
+        });
+        return Err(msg);
+    }
+    if !resp.status().is_success() {
+        let msg = resp.text().await.unwrap_or_default();
+        return Err(format!("Error al cobrar Karma del agente: {msg}"));
+    }
+
+    let body: serde_json::Value = resp.json().await.unwrap_or_default();
+    Ok(body["charged_karma"].as_i64().unwrap_or(0))
+}
