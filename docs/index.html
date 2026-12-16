@@ -3,28 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HiveBear — Tu IA Privada, Gratis y en Todos Tus Dispositivos</title>
-    <meta name="description" content="Usa inteligencia artificial sin cuotas mensuales ni límites. Conecta tu PC y tu Android por WiFi o datos móviles 4G/5G y chatea gratis con total privacidad.">
+    <title>HiveBear — Ecosistema de IA Privada en Todos Tus Dispositivos</title>
+    <meta name="description" content="Conecta tu PC y tu Android por WiFi o datos 4G/5G para usar IA potente, agentes especializados y tu propia red sin suscripciones mensuales.">
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg: #09090b;
-            --surface: #111114;
-            --surface-2: #17171c;
-            --border: #27272a;
-            --border-strong: #3f3f46;
-            --text: #fafafa;
-            --muted: #a1a1aa;
-            --dim: #71717a;
-            --amber: #f59e0b;
-            --amber-soft: rgba(245, 158, 11, 0.14);
-            --mint: #10b981;
-            --mint-soft: rgba(16, 185, 129, 0.14);
-            --mono: 'IBM Plex Mono', monospace;
-            --sans: 'Space Grotesk', system-ui, sans-serif;
+            --bg: #050506;
+            --bg-deep: #020203;
+            --surface: #0c0c0e;
+            --surface-hover: #121215;
+            --border: #1c1c1f;
+            --border-strong: #2b2b30;
+            --ivory: #f5f5f2;
+            --ivory-soft: #ecece8;
+            --stone: #a8a8a3;
+            --stone-dim: #73736e;
+            --signal: #25d366;
+            --display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --mono: 'JetBrains Mono', ui-monospace, monospace;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -33,25 +33,27 @@
         body {
             font-family: var(--sans);
             background-color: var(--bg);
-            color: var(--text);
+            color: var(--ivory);
             line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
             overflow-x: hidden;
-            background-image:
-                linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-            background-size: 40px 40px;
         }
 
         a { color: inherit; text-decoration: none; }
-        .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
 
-        /* Navbar */
+        .wrap {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 0 28px;
+        }
+
+        /* Header */
         header {
             position: sticky;
             top: 0;
-            z-index: 40;
-            background: rgba(9, 9, 11, 0.9);
-            backdrop-filter: blur(12px);
+            z-index: 50;
+            background: rgba(5, 5, 6, 0.84);
+            backdrop-filter: blur(16px);
             border-bottom: 1px solid var(--border);
         }
 
@@ -59,24 +61,25 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            height: 68px;
+            height: 72px;
             gap: 16px;
         }
 
         .brand {
-            display: flex;
+            display: inline-flex;
             align-items: center;
             gap: 12px;
+            font-family: var(--display);
             font-weight: 700;
-            font-size: 1.1rem;
+            font-size: 1.05rem;
             letter-spacing: -0.02em;
         }
 
-        .brand-logo-box {
-            width: 38px;
-            height: 38px;
-            border-radius: 10px;
-            background: #141418;
+        .brand-mark {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background: var(--surface);
             border: 1px solid var(--border-strong);
             padding: 4px;
             display: flex;
@@ -85,366 +88,403 @@
             flex-shrink: 0;
         }
 
-        .brand-logo-box img {
+        .brand-mark img {
             width: 100%;
             height: 100%;
             object-fit: contain;
             display: block;
         }
 
-        .ver-tag {
+        .brand-ver {
             font-family: var(--mono);
-            font-size: 0.72rem;
-            color: var(--amber);
-            background: var(--amber-soft);
-            border: 1px solid rgba(245, 158, 11, 0.35);
+            font-size: 0.7rem;
+            color: var(--stone);
+            border: 1px solid var(--border-strong);
             padding: 2px 8px;
-            border-radius: 4px;
+            border-radius: 999px;
         }
 
         .nav {
             display: flex;
             align-items: center;
-            gap: 22px;
-            font-size: 0.92rem;
-            color: var(--muted);
+            gap: 28px;
+            font-size: 0.9rem;
+            color: var(--stone);
         }
 
-        .nav a:hover { color: var(--text); }
+        .nav a { transition: color 0.16s ease; }
+        .nav a:hover { color: var(--ivory); }
 
-        .nav-btn {
-            background: var(--amber);
-            color: #09090b !important;
-            font-weight: 700;
-            padding: 9px 18px;
-            border-radius: 6px;
-            transition: background 0.15s ease, transform 0.15s ease;
-        }
-
-        .nav-btn:hover { background: #fbbf24; transform: translateY(-1px); }
-
-        .mobile-cta {
-            display: none;
-            background: var(--amber);
-            color: #09090b;
-            font-weight: 700;
-            font-size: 0.82rem;
-            padding: 7px 13px;
-            border-radius: 6px;
+        .pill-cta {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            background: var(--ivory);
+            color: var(--bg) !important;
+            transition: background 0.16s ease, transform 0.16s ease;
             white-space: nowrap;
         }
 
+        .pill-cta:hover {
+            background: var(--ivory-soft);
+            transform: translateY(-1px);
+        }
+
+        .mobile-cta { display: none; }
+
         /* Hero */
         .hero {
-            padding: 72px 0 68px;
+            padding: 112px 0 96px;
             border-bottom: 1px solid var(--border);
         }
 
-        .hero-grid {
-            display: grid;
-            grid-template-columns: 1.15fr 0.85fr;
-            gap: 40px;
-            align-items: center;
-        }
-
-        .pill-badge {
+        .live-tag {
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 9px;
+            font-family: var(--mono);
+            font-size: 0.76rem;
+            color: var(--stone);
+            border: 1px solid var(--border);
+            background: var(--surface);
             padding: 6px 14px;
             border-radius: 999px;
-            background: var(--mint-soft);
-            border: 1px solid rgba(16, 185, 129, 0.35);
-            color: var(--mint);
-            font-size: 0.82rem;
-            font-weight: 600;
-            margin-bottom: 20px;
+            margin-bottom: 32px;
+        }
+
+        .live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--signal);
+            box-shadow: 0 0 10px rgba(37, 211, 102, 0.7);
         }
 
         .hero h1 {
-            font-size: clamp(2.3rem, 4.6vw, 3.6rem);
+            font-family: var(--display);
+            font-size: clamp(2.6rem, 6.2vw, 4.9rem);
             font-weight: 700;
-            line-height: 1.08;
-            letter-spacing: -0.03em;
-            margin-bottom: 18px;
+            line-height: 1.03;
+            letter-spacing: -0.04em;
+            max-width: 920px;
+            margin-bottom: 28px;
         }
 
-        .hero h1 span { color: var(--amber); }
-
-        .hero-sub {
-            font-size: 1.1rem;
-            color: var(--muted);
-            margin-bottom: 30px;
-            max-width: 560px;
+        .hero h1 .muted-line {
+            color: var(--stone-dim);
+            display: block;
         }
 
-        .cta-row {
+        .hero-lead {
+            font-size: clamp(1.05rem, 1.8vw, 1.24rem);
+            color: var(--stone);
+            max-width: 640px;
+            margin-bottom: 40px;
+            line-height: 1.65;
+        }
+
+        .hero-actions {
             display: flex;
             flex-wrap: wrap;
-            gap: 12px;
-            margin-bottom: 24px;
+            gap: 14px;
+            margin-bottom: 64px;
         }
 
-        .btn {
+        .btn-lg {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            padding: 14px 24px;
-            border-radius: 8px;
-            font-weight: 700;
-            font-size: 0.96rem;
+            gap: 10px;
+            padding: 15px 28px;
+            border-radius: 999px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            transition: all 0.18s ease;
+        }
+
+        .btn-ivory {
+            background: var(--ivory);
+            color: var(--bg);
+        }
+
+        .btn-ivory:hover {
+            background: #ffffff;
+            transform: translateY(-2px);
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--ivory);
             border: 1px solid var(--border-strong);
-            transition: all 0.16s ease;
-            cursor: pointer;
         }
 
-        .btn-primary {
-            background: var(--amber);
-            color: #09090b;
-            border-color: var(--amber);
-            box-shadow: 0 8px 28px rgba(245, 158, 11, 0.22);
-        }
-
-        .btn-primary:hover { background: #fbbf24; transform: translateY(-2px); }
-
-        .btn-secondary {
+        .btn-outline:hover {
+            border-color: var(--ivory);
             background: var(--surface);
-            color: var(--text);
         }
 
-        .btn-secondary:hover { border-color: var(--amber); color: var(--amber); }
+        .hero-strip {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            border-top: 1px solid var(--border);
+            padding-top: 32px;
+            gap: 24px;
+        }
 
-        .trust-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 18px;
+        .strip-item strong {
+            display: block;
+            font-family: var(--display);
+            font-size: 1.15rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            margin-bottom: 4px;
+        }
+
+        .strip-item span {
             font-size: 0.86rem;
-            color: var(--muted);
+            color: var(--stone);
         }
 
-        .trust-row span strong { color: var(--text); }
-
-        /* Hero Visual Card */
-        .hero-card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 28px;
-            display: flex;
-            flex-direction: column;
-            gap: 18px;
-        }
-
-        .hero-logo-showcase {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            padding-bottom: 16px;
+        /* Editorial Sections */
+        section {
+            padding: 96px 0;
             border-bottom: 1px solid var(--border);
         }
 
-        .hero-logo-frame {
-            width: 64px;
-            height: 64px;
-            border-radius: 14px;
-            background: #141418;
-            border: 1px solid var(--border-strong);
-            padding: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .hero-logo-frame img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            display: block;
-        }
-
-        .benefit-mini {
-            display: flex;
-            align-items: flex-start;
-            gap: 12px;
-        }
-
-        .benefit-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            background: var(--amber-soft);
-            color: var(--amber);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1rem;
-            flex-shrink: 0;
-        }
-
-        .benefit-mini h4 { font-size: 0.96rem; margin-bottom: 2px; }
-        .benefit-mini p { font-size: 0.86rem; color: var(--muted); }
-
-        /* Sections */
-        section { padding: 68px 0; border-bottom: 1px solid var(--border); }
-
-        .sec-head { max-width: 680px; margin-bottom: 38px; }
-        .sec-kicker {
+        .sec-label {
             font-family: var(--mono);
-            font-size: 0.76rem;
-            color: var(--amber);
+            font-size: 0.74rem;
+            color: var(--stone-dim);
             text-transform: uppercase;
-            letter-spacing: 0.08em;
-            margin-bottom: 8px;
+            letter-spacing: 0.12em;
+            margin-bottom: 16px;
         }
-        .sec-head h2 {
-            font-size: clamp(1.7rem, 3vw, 2.3rem);
-            letter-spacing: -0.025em;
+
+        .sec-title {
+            font-family: var(--display);
+            font-size: clamp(1.9rem, 3.8vw, 3rem);
+            font-weight: 700;
+            letter-spacing: -0.035em;
+            line-height: 1.1;
+            max-width: 760px;
+            margin-bottom: 18px;
+        }
+
+        .sec-desc {
+            color: var(--stone);
+            font-size: 1.04rem;
+            max-width: 600px;
+            margin-bottom: 52px;
+        }
+
+        /* Feature Grid */
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+        }
+
+        .cell {
+            background: var(--surface);
+            padding: 34px 30px;
+            transition: background 0.18s ease;
+        }
+
+        .cell:hover { background: var(--surface-hover); }
+
+        .cell-num {
+            font-family: var(--mono);
+            font-size: 0.74rem;
+            color: var(--stone-dim);
+            margin-bottom: 20px;
+        }
+
+        .cell h3 {
+            font-family: var(--display);
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
             margin-bottom: 10px;
         }
-        .sec-head p { color: var(--muted); font-size: 1rem; }
 
-        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
-
-        .card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 26px;
-            transition: border-color 0.16s ease, transform 0.16s ease;
-        }
-
-        .card:hover { border-color: var(--amber); transform: translateY(-2px); }
-
-        .card-emoji {
-            font-size: 1.6rem;
-            margin-bottom: 14px;
-            display: block;
-        }
-
-        .card h3 { font-size: 1.12rem; margin-bottom: 8px; }
-        .card p { font-size: 0.93rem; color: var(--muted); }
-
-        /* Steps */
-        .step-num {
-            font-family: var(--mono);
-            font-size: 0.78rem;
-            color: var(--mint);
-            font-weight: 600;
-            margin-bottom: 8px;
+        .cell p {
+            font-size: 0.93rem;
+            color: var(--stone);
+            line-height: 1.65;
         }
 
         /* Downloads */
-        .dl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .dl-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
 
         .dl-card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 22px;
+            border-radius: 16px;
+            padding: 26px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            gap: 14px;
-            transition: border-color 0.16s ease, transform 0.16s ease;
+            gap: 20px;
+            transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
         }
 
-        .dl-card:hover { border-color: var(--amber); transform: translateY(-2px); }
+        .dl-card:hover {
+            border-color: var(--ivory);
+            background: var(--surface-hover);
+            transform: translateY(-2px);
+        }
 
         .dl-card.featured {
-            border-color: rgba(245, 158, 11, 0.55);
-            background: linear-gradient(160deg, rgba(245, 158, 11, 0.1), var(--surface));
+            background: var(--ivory);
+            color: var(--bg);
+            border-color: var(--ivory);
         }
 
-        .dl-title { font-weight: 700; font-size: 1.05rem; }
-        .dl-desc { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
-        .dl-action { font-family: var(--mono); font-size: 0.8rem; color: var(--amber); font-weight: 600; }
+        .dl-card.featured .dl-sub { color: #3f3f46; }
+        .dl-card.featured .dl-go { color: var(--bg); }
 
-        .cli-box {
-            margin-top: 22px;
-            background: #0c0c0f;
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 16px 20px;
+        .dl-name {
+            font-family: var(--display);
+            font-weight: 700;
+            font-size: 1.12rem;
+            letter-spacing: -0.02em;
+        }
+
+        .dl-sub {
+            font-size: 0.88rem;
+            color: var(--stone);
+            margin-top: 6px;
+        }
+
+        .dl-go {
             font-family: var(--mono);
-            font-size: 0.83rem;
-            color: #e4e4e7;
+            font-size: 0.78rem;
+            color: var(--ivory);
+            font-weight: 500;
+        }
+
+        .cli-strip {
+            margin-top: 24px;
+            background: var(--bg-deep);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 22px;
+            font-family: var(--mono);
+            font-size: 0.82rem;
+            color: var(--stone);
             overflow-x: auto;
         }
 
-        /* Separate Technical Section */
-        .tech-details {
+        .cli-strip strong { color: var(--ivory); font-weight: 500; }
+
+        /* Technical Accordion */
+        .tech-box {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 24px 28px;
+            border-radius: 16px;
+            padding: 26px 30px;
         }
 
-        .tech-details summary {
+        .tech-box summary {
             cursor: pointer;
-            font-weight: 700;
-            font-size: 1.05rem;
             list-style: none;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
+            gap: 16px;
+            font-family: var(--display);
+            font-weight: 600;
+            font-size: 1.06rem;
         }
 
-        .tech-details summary::-webkit-details-marker { display: none; }
+        .tech-box summary::-webkit-details-marker { display: none; }
 
-        .tech-pill {
+        .tech-chip {
             font-family: var(--mono);
             font-size: 0.74rem;
-            color: var(--mint);
-            background: var(--mint-soft);
-            border: 1px solid rgba(16, 185, 129, 0.3);
-            padding: 4px 10px;
+            color: var(--stone);
+            border: 1px solid var(--border-strong);
+            padding: 4px 12px;
             border-radius: 999px;
+            white-space: nowrap;
         }
 
-        .tech-body {
-            margin-top: 22px;
-            padding-top: 22px;
+        .tech-grid {
+            margin-top: 24px;
+            padding-top: 24px;
             border-top: 1px solid var(--border);
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 18px;
+            gap: 24px;
         }
 
-        .tech-item h4 { font-size: 0.96rem; margin-bottom: 6px; color: var(--amber); }
-        .tech-item p { font-size: 0.88rem; color: var(--muted); margin-bottom: 8px; }
-        .tech-link { font-family: var(--mono); font-size: 0.78rem; color: var(--mint); }
-        .tech-link:hover { text-decoration: underline; }
+        .tech-item h4 {
+            font-family: var(--display);
+            font-size: 0.98rem;
+            margin-bottom: 6px;
+        }
 
+        .tech-item p {
+            font-size: 0.88rem;
+            color: var(--stone);
+            margin-bottom: 8px;
+        }
+
+        .tech-item a {
+            font-family: var(--mono);
+            font-size: 0.78rem;
+            color: var(--ivory);
+            text-decoration: underline;
+            text-underline-offset: 4px;
+        }
+
+        /* Footer */
         footer {
-            padding: 36px 0 48px;
+            padding: 44px 0 56px;
             font-size: 0.85rem;
-            color: var(--dim);
+            color: var(--stone-dim);
         }
 
-        .foot-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
-        .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
-        .foot-links a:hover { color: var(--text); }
+        .foot-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .foot-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 22px;
+        }
+
+        .foot-links a:hover { color: var(--ivory); }
 
         @media (max-width: 900px) {
-            .wrap { padding: 0 16px; }
-            .topbar { height: 58px; }
-            .brand { gap: 9px; font-size: 1rem; }
-            .brand-logo-box { width: 32px; height: 32px; border-radius: 8px; }
+            .wrap { padding: 0 18px; }
+            .topbar { height: 62px; }
             .nav { display: none; }
-            .mobile-cta { display: inline-flex; align-items: center; }
-            .hero { padding: 34px 0 44px; }
-            .hero-grid { grid-template-columns: 1fr; gap: 26px; }
-            .pill-badge { font-size: 0.74rem; padding: 5px 11px; margin-bottom: 14px; }
-            .hero h1 { font-size: 2rem; line-height: 1.12; }
-            .hero-sub { font-size: 0.98rem; margin-bottom: 22px; }
-            .cta-row .btn { width: 100%; padding: 13px 18px; }
-            .trust-row { gap: 10px 16px; font-size: 0.82rem; }
-            .hero-card { padding: 20px; }
-            .grid-3, .grid-2, .dl-grid, .tech-body { grid-template-columns: 1fr; }
+            .mobile-cta { display: inline-flex; padding: 8px 15px; font-size: 0.82rem; }
+            .hero { padding: 52px 0 60px; }
+            .hero-actions { margin-bottom: 44px; }
+            .hero-actions .btn-lg { width: 100%; }
+            .hero-strip { grid-template-columns: repeat(2, 1fr); gap: 20px; }
+            section { padding: 64px 0; }
+            .grid-3, .dl-grid, .tech-grid { grid-template-columns: 1fr; }
+            .cell { padding: 26px 22px; }
+            .tech-box { padding: 20px; }
         }
     </style>
 </head>
@@ -453,123 +493,100 @@
 <header>
     <div class="wrap topbar">
         <a href="#" class="brand">
-            <div class="brand-logo-box">
-                <img src="assets/logo.png" alt="HiveBear Logo">
-            </div>
+            <span class="brand-mark"><img src="assets/logo.png" alt="HiveBear"></span>
             <span>HiveBear</span>
-            <span class="ver-tag">v0.2.49</span>
+            <span class="brand-ver">v0.2.49</span>
         </a>
         <nav class="nav">
-            <a href="#beneficios">Beneficios</a>
-            <a href="#como-empezar">Cómo Empezar</a>
+            <a href="#ecosistema">Ecosistema</a>
+            <a href="#como-empezar">Cómo empezar</a>
             <a href="#descargas">Descargar</a>
-            <a href="#tecnico">Zona Técnica</a>
-            <a href="dashboard.html">Red en Vivo</a>
-            <a href="#descargas" class="nav-btn">Descargar Gratis</a>
+            <a href="dashboard.html">Red en vivo</a>
+            <a href="#descargas" class="pill-cta">Descargar gratis</a>
         </nav>
-        <a href="#descargas" class="mobile-cta">Descargar ↓</a>
+        <a href="#descargas" class="pill-cta mobile-cta">Descargar ↓</a>
     </div>
 </header>
 
 <main>
     <section class="hero">
-        <div class="wrap hero-grid">
-            <div>
-                <div class="pill-badge">● Gratis · Sin suscripciones · PC, Android y Termux</div>
-                <h1>
-                    Usa IA potente en tu móvil y PC <span>sin pagar mensualidades</span>.
-                </h1>
-                <p class="hero-sub">
-                    HiveBear conecta tus dispositivos (y los de la comunidad) para darte respuestas rápidas de IA
-                    en cualquier lugar: en tu casa por WiFi o en la calle con tus datos 4G/5G.
-                </p>
-                <div class="cta-row">
-                    <a href="#descargas" class="btn btn-primary">Descargar HiveBear Gratis ↓</a>
-                    <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk" class="btn btn-secondary">Bajar APK Android</a>
-                </div>
-                <div class="trust-row">
-                    <span>✓ <strong>100% gratis</strong> para empezar</span>
-                    <span>✓ <strong>Funciona con 4G/5G</strong> fuera de casa</span>
-                    <span>✓ <strong>Gana Karma</strong> compartiendo tu PC</span>
-                </div>
+        <div class="wrap">
+            <div class="live-tag">
+                <span class="live-dot"></span>
+                Ecosistema activo · PC, Android y Termux
             </div>
-
-            <div class="hero-card">
-                <div class="hero-logo-showcase">
-                    <div class="hero-logo-frame">
-                        <img src="assets/logo.png" alt="HiveBear">
-                    </div>
-                    <div>
-                        <div style="font-weight: 700; font-size: 1.08rem;">Tu propia red de IA</div>
-                        <div style="font-size: 0.86rem; color: var(--muted);">De tu PC a tu bolsillo en segundos</div>
-                    </div>
+            <h1>
+                Tu propia red de IA.
+                <span class="muted-line">Sin suscripciones mensuales.</span>
+            </h1>
+            <p class="hero-lead">
+                Conecta tu computadora y tu teléfono Android por WiFi o datos móviles 4G/5G.
+                Chatea con modelos locales, crea agentes especializados y comparte cómputo con total privacidad.
+            </p>
+            <div class="hero-actions">
+                <a href="#descargas" class="btn-lg btn-ivory">Descargar HiveBear v0.2.49 ↓</a>
+                <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk" class="btn-lg btn-outline">Bajar APK Android</a>
+                <a href="dashboard.html" class="btn-lg btn-outline">Ver red en vivo ↗</a>
+            </div>
+            <div class="hero-strip">
+                <div class="strip-item">
+                    <strong>$0 para empezar</strong>
+                    <span>Uso local y WiFi LAN gratis para siempre.</span>
                 </div>
-
-                <div class="benefit-mini">
-                    <div class="benefit-icon">📱</div>
-                    <div>
-                        <h4>No calienta ni llena tu teléfono</h4>
-                        <p>Chatea desde Android usando la potencia de tu PC o de la red, sin descargar modelos pesados en el móvil.</p>
-                    </div>
+                <div class="strip-item">
+                    <strong>WiFi y 4G/5G</strong>
+                    <span>Funciona en casa y en la calle sin abrir puertos.</span>
                 </div>
-
-                <div class="benefit-mini">
-                    <div class="benefit-icon">⚡</div>
-                    <div>
-                        <h4>Si un equipo se desconecta, no pierdes nada</h4>
-                        <p>La red guarda tu avance y continúa automáticamente sin hacerte repetir la conversación.</p>
-                    </div>
+                <div class="strip-item">
+                    <strong>Agentes por áreas</strong>
+                    <span>Crea, usa y comparte agentes especializados.</span>
                 </div>
-
-                <div class="benefit-mini">
-                    <div class="benefit-icon">🎁</div>
-                    <div>
-                        <h4>Comparte tiempo libre y gana prioridad</h4>
-                        <p>Cuando dejas tu PC conectada acumulas Karma verificable para tener prioridad máxima en la red.</p>
-                    </div>
+                <div class="strip-item">
+                    <strong>Privacidad real</strong>
+                    <span>Historial en tu dispositivo y código abierto.</span>
                 </div>
             </div>
         </div>
     </section>
 
-    <section id="beneficios">
+    <section id="ecosistema">
         <div class="wrap">
-            <div class="sec-head">
-                <div class="sec-kicker">Por qué usar HiveBear</div>
-                <h2>Potencia profesional, tan fácil que cualquiera puede usarla</h2>
-                <p>Instálalo en minutos y aprovecha el hardware que ya tienes en casa o el poder de la comunidad.</p>
-            </div>
+            <div class="sec-label">01 · Ecosistema</div>
+            <h2 class="sec-title">Potencia profesional, tan fácil que cualquiera puede usarla.</h2>
+            <p class="sec-desc">
+                Un solo ecosistema que une tu PC, tu móvil Android y la comunidad para que la inteligencia artificial trabaje para ti.
+            </p>
 
             <div class="grid-3">
-                <article class="card">
-                    <span class="card-emoji">💸</span>
-                    <h3>Cero cuotas mensuales</h3>
-                    <p>Olvídate de pagar suscripciones o recargar créditos cada mes. Corre modelos locales en tu PC o usa la red comunitaria sin costo.</p>
+                <article class="cell">
+                    <div class="cell-num">01</div>
+                    <h3>Tu móvil sin calor ni lag</h3>
+                    <p>Chatea desde Android usando la potencia de tu PC o de la red, sin descargar modelos gigantes en el teléfono.</p>
                 </article>
-                <article class="card">
-                    <span class="card-emoji">📶</span>
-                    <h3>Contigo en WiFi o datos 4G/5G</h3>
-                    <p>En casa conecta directo a tu PC con velocidad instantánea. En la calle con datos móviles sigue funcionando sin configuraciones raras.</p>
+                <article class="cell">
+                    <div class="cell-num">02</div>
+                    <h3>Contigo en cualquier lugar</h3>
+                    <p>En casa conecta directo por WiFi local. Fuera de casa sigue funcionando automáticamente con tus datos 4G/5G.</p>
                 </article>
-                <article class="card">
-                    <span class="card-emoji">🔒</span>
-                    <h3>Tus chats son tuyos</h3>
-                    <p>Historial guardado localmente en tu dispositivo. Sin cuentas obligatorias ni venta de tus conversaciones.</p>
+                <article class="cell">
+                    <div class="cell-num">03</div>
+                    <h3>Agentes especializados</h3>
+                    <p>Elige agentes listos para programación, sistemas, análisis o voz, o crea y publica los tuyos en la biblioteca.</p>
                 </article>
-                <article class="card">
-                    <span class="card-emoji">🧩</span>
-                    <h3>Modelos grandes en equipos normales</h3>
-                    <p>Si un solo equipo no tiene suficiente memoria, HiveBear reparte el trabajo entre varios nodos para que todo fluya.</p>
+                <article class="cell">
+                    <div class="cell-num">04</div>
+                    <h3>Multi-chat limpio</h3>
+                    <p>Haz una pregunta, cambia de app o abre otro chat nuevo: cada conversación se guarda y termina en su lugar.</p>
                 </article>
-                <article class="card">
-                    <span class="card-emoji">🔄</span>
-                    <h3>Multi-chat sin mezclas</h3>
-                    <p>Haz una consulta, cambia de app o abre otro chat nuevo: cada conversación termina en su lugar sin cruzarse.</p>
+                <article class="cell">
+                    <div class="cell-num">05</div>
+                    <h3>Recuperación automática</h3>
+                    <p>Si un equipo de la red se desconecta en medio de una respuesta, HiveBear reanuda sin hacerte empezar de cero.</p>
                 </article>
-                <article class="card">
-                    <span class="card-emoji">🖥️</span>
-                    <h3>Windows, macOS, Linux, Android y Termux</h3>
-                    <p>Una sola app para todos tus dispositivos, con interfaz visual moderna o terminal ligera para usuarios avanzados.</p>
+                <article class="cell">
+                    <div class="cell-num">06</div>
+                    <h3>Economía de Karma</h3>
+                    <p>Comparte el tiempo libre de tu PC para acumular Karma verificable y obtén prioridad máxima en toda la red.</p>
                 </article>
             </div>
         </div>
@@ -577,27 +594,25 @@
 
     <section id="como-empezar">
         <div class="wrap">
-            <div class="sec-head">
-                <div class="sec-kicker">Así de fácil</div>
-                <h2>Empieza en 3 pasos</h2>
-                <p>No necesitas saber programar ni abrir puertos en tu router.</p>
-            </div>
+            <div class="sec-label">02 · En 2 minutos</div>
+            <h2 class="sec-title">Tres pasos y estás dentro.</h2>
+            <p class="sec-desc">Sin configuraciones complejas ni tarjetas de crédito.</p>
 
             <div class="grid-3">
-                <div class="card">
-                    <div class="step-num">PASO 01</div>
-                    <h3>Descarga la app</h3>
-                    <p>Instala HiveBear en tu PC (Windows, Mac o Linux) y/o baja el APK en tu teléfono Android.</p>
+                <div class="cell">
+                    <div class="cell-num">PASO 01</div>
+                    <h3>Instala en tu dispositivo</h3>
+                    <p>Descarga HiveBear para Windows, macOS, Linux o el APK oficial de Android.</p>
                 </div>
-                <div class="card">
-                    <div class="step-num">PASO 02</div>
-                    <h3>Elige un modelo o conéctate al Mesh</h3>
-                    <p>Descarga un modelo con un clic o pulsa "PC Mesh" en tu móvil para usar el de tu computadora.</p>
+                <div class="cell">
+                    <div class="cell-num">PASO 02</div>
+                    <h3>Conecta tu PC o elige modelo</h3>
+                    <p>Descarga un modelo en un clic o pulsa «PC Mesh» en tu celular para usar el de tu computadora.</p>
                 </div>
-                <div class="card">
-                    <div class="step-num">PASO 03</div>
-                    <h3>Chatea y gana Karma</h3>
-                    <p>Pregunta lo que necesites, adjunta archivos o imágenes, y gana Karma cuando tu PC ayude a otros.</p>
+                <div class="cell">
+                    <div class="cell-num">PASO 03</div>
+                    <h3>Chatea y crea agentes</h3>
+                    <p>Adjunta archivos o imágenes, usa agentes especializados y gana Karma compartiendo cómputo.</p>
                 </div>
             </div>
         </div>
@@ -605,97 +620,88 @@
 
     <section id="descargas">
         <div class="wrap">
-            <div class="sec-head">
-                <div class="sec-kicker">Descargas Oficiales · v0.2.49</div>
-                <h2>Descarga HiveBear ahora</h2>
-                <p>Elige tu dispositivo y empieza a chatear en menos de 2 minutos.</p>
-            </div>
+            <div class="sec-label">03 · Descargas oficiales · v0.2.49</div>
+            <h2 class="sec-title">Descarga HiveBear hoy.</h2>
+            <p class="sec-desc">Compilado directamente desde el código fuente abierto en GitHub.</p>
 
             <div class="dl-grid">
                 <a class="dl-card featured" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk">
                     <div>
-                        <div class="dl-title">Android (APK Recomendado)</div>
-                        <div class="dl-desc">Funciona en WiFi y datos móviles 4G/5G.</div>
+                        <div class="dl-name">Android (APK ARM64)</div>
+                        <div class="dl-sub">Recomendado · WiFi LAN y datos móviles 4G/5G.</div>
                     </div>
-                    <span class="dl-action">Descargar APK ARM64 ↓</span>
+                    <span class="dl-go">Descargar APK ↓</span>
                 </a>
-
                 <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64-setup.exe">
                     <div>
-                        <div class="dl-title">Windows (PC 64-bit)</div>
-                        <div class="dl-desc">Instalador rápido para Windows 10 y 11.</div>
+                        <div class="dl-name">Windows (x64)</div>
+                        <div class="dl-sub">Instalador nativo para Windows 10 y 11.</div>
                     </div>
-                    <span class="dl-action">Descargar .exe ↓</span>
+                    <span class="dl-go">Descargar .exe ↓</span>
                 </a>
-
                 <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.dmg">
                     <div>
-                        <div class="dl-title">macOS</div>
-                        <div class="dl-desc">Compatible con Apple Silicon (M1–M4) e Intel.</div>
+                        <div class="dl-name">macOS</div>
+                        <div class="dl-sub">Apple Silicon (M1–M4) e Intel.</div>
                     </div>
-                    <span class="dl-action">Descargar .dmg ↓</span>
+                    <span class="dl-go">Descargar .dmg ↓</span>
                 </a>
-
                 <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x86_64.AppImage">
                     <div>
-                        <div class="dl-title">Linux (AppImage)</div>
-                        <div class="dl-desc">Ejecutable portable sin instalación compleja.</div>
+                        <div class="dl-name">Linux (AppImage)</div>
+                        <div class="dl-sub">Ejecutable portable para distribuciones x86_64.</div>
                     </div>
-                    <span class="dl-action">Descargar AppImage ↓</span>
+                    <span class="dl-go">Descargar AppImage ↓</span>
                 </a>
-
                 <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.apk">
                     <div>
-                        <div class="dl-title">Android Universal</div>
-                        <div class="dl-desc">Para dispositivos antiguos o multi-arquitectura.</div>
+                        <div class="dl-name">Android Universal</div>
+                        <div class="dl-sub">Multi-arquitectura para equipos anteriores.</div>
                     </div>
-                    <span class="dl-action">Descargar APK Universal ↓</span>
+                    <span class="dl-go">Descargar APK Universal ↓</span>
                 </a>
-
                 <a class="dl-card" href="https://github.com/kuromi04/TermuxHiveBear" target="_blank">
                     <div>
-                        <div class="dl-title">Termux (Android CLI)</div>
-                        <div class="dl-desc">Versión terminal ligera para usuarios de Termux.</div>
+                        <div class="dl-name">Termux CLI</div>
+                        <div class="dl-sub">Edición ligera de terminal para Android Termux.</div>
                     </div>
-                    <span class="dl-action">Ir a TermuxHiveBear →</span>
+                    <span class="dl-go">Abrir TermuxHiveBear ↗</span>
                 </a>
             </div>
 
-            <div class="cli-box">
-                <strong style="color: var(--amber);">Instalación rápida por terminal (Linux / macOS):</strong><br>
-                curl -fsSL https://raw.githubusercontent.com/kuromi04/HiveBear/main/install.sh | bash
+            <div class="cli-strip">
+                Instalación rápida CLI (Linux / macOS): <strong>curl -fsSL https://raw.githubusercontent.com/kuromi04/HiveBear/main/install.sh | bash</strong>
             </div>
         </div>
     </section>
 
-    <!-- Sección aparte para quienes quieren ir más allá técnicamente -->
-    <section id="tecnico">
+    <section id="tecnico" style="border-bottom: none; padding-bottom: 48px;">
         <div class="wrap">
-            <details class="tech-details">
+            <details class="tech-box">
                 <summary>
-                    <span>🔬 Para Desarrolladores y Auditores Técnicos (Arquitectura, Rust y Criptografía)</span>
-                    <span class="tech-pill">Ver detalles técnicos ↓</span>
+                    <span>Arquitectura, Rust y Criptografía (Para desarrolladores y auditores)</span>
+                    <span class="tech-chip">Desplegar ↓</span>
                 </summary>
-                <div class="tech-body">
+                <div class="tech-grid">
                     <div class="tech-item">
-                        <h4>Paralelismo Real por Capas</h4>
-                        <p><code>InferencePlan</code> divide rangos de capas entre nodos heterogéneos y <code>MeshPipelineHandler</code> ejecuta cada etapa.</p>
-                        <a class="tech-link" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/scheduler/plan.rs" target="_blank">Ver plan.rs en GitHub →</a>
+                        <h4>Paralelismo real por capas</h4>
+                        <p><code>InferencePlan</code> distribuye rangos de capas entre nodos y <code>MeshPipelineHandler</code> ejecuta cada etapa.</p>
+                        <a href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/scheduler/plan.rs" target="_blank">plan.rs →</a>
                     </div>
                     <div class="tech-item">
-                        <h4>Checkpoints y Recuperación Automática</h4>
-                        <p><code>CheckpointStore</code> indexa activaciones por <code>(token, capa)</code> y <code>PipelineRecoveryCoordinator</code> reasigna nodos caídos sin reiniciar.</p>
-                        <a class="tech-link" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/pipeline/recovery.rs" target="_blank">Ver recovery.rs en GitHub →</a>
+                        <h4>Checkpoints y failover automático</h4>
+                        <p><code>CheckpointStore</code> indexa activaciones por <code>(token, capa)</code> y <code>PipelineRecoveryCoordinator</code> reasigna nodos caídos.</p>
+                        <a href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/pipeline/recovery.rs" target="_blank">recovery.rs →</a>
                     </div>
                     <div class="tech-item">
-                        <h4>Red P2P + Coordinación Ligera + Relay Ed25519</h4>
-                        <p>Datos P2P por QUIC/STUN en LAN e Internet, con fallback a HTTPS Relay autenticado con firmas Ed25519 para NAT simétrico 4G/5G.</p>
-                        <a class="tech-link" href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-coordinator/src/main.rs" target="_blank">Ver coordinator en GitHub →</a>
+                        <h4>Red P2P + Coordinador HTTPS Ed25519</h4>
+                        <p>Datos por QUIC/STUN en LAN e Internet, con fallback HTTPS Relay firmado con Ed25519 para NAT simétrico 4G/5G.</p>
+                        <a href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-coordinator/src/main.rs" target="_blank">coordinator/main.rs →</a>
                     </div>
                     <div class="tech-item">
-                        <h4>Especificación Karma y Reclamo Atómico</h4>
-                        <p>Recibos <code>WorkReceipt</code> firmados con Ed25519, inserción atómica (<code>DashMap::entry</code>, 0 TOCTOU) y verificación probabilística.</p>
-                        <a class="tech-link" href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">Leer KARMA_SPEC.md →</a>
+                        <h4>Especificación Karma y reclamo atómico</h4>
+                        <p>Recibos <code>WorkReceipt</code> Ed25519, inserción atómica (<code>DashMap::entry</code>, 0 TOCTOU) y filtros anti-spam.</p>
+                        <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">KARMA_SPEC.md →</a>
                     </div>
                 </div>
             </details>
@@ -705,10 +711,10 @@
 
 <footer>
     <div class="wrap foot-row">
-        <div><strong>HiveBear v0.2.49</strong> · Creado por <a href="https://github.com/kuromi04" target="_blank" style="color: var(--amber);">@kuromi04</a> · Código Abierto (MIT)</div>
+        <div>HiveBear v0.2.49 · <a href="https://github.com/kuromi04" target="_blank" style="color: var(--ivory);">@kuromi04</a> · Licencia MIT</div>
         <div class="foot-links">
-            <a href="dashboard.html">Red en Vivo</a>
-            <a href="how-it-works.html">Cómo Funciona</a>
+            <a href="dashboard.html">Red en vivo</a>
+            <a href="how-it-works.html">Cómo funciona</a>
             <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">Karma Spec</a>
             <a href="https://github.com/kuromi04/HiveBear" target="_blank">GitHub</a>
         </div>
