@@ -3,84 +3,105 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HiveBear — Ecosistema de IA Privada en Todos Tus Dispositivos</title>
-    <meta name="description" content="Conecta tu PC y tu Android por WiFi o datos 4G/5G para usar IA potente, agentes especializados y tu propia red sin suscripciones mensuales.">
+    <meta name="theme-color" content="#050506">
+    <title>HiveBear · Tu propia red de IA en PC, Android y Termux</title>
+    <meta name="description" content="Conecta tu computadora y tu teléfono Android por WiFi o datos 4G/5G. Usa modelos potentes, crea agentes especializados y chatea gratis sin suscripciones mensuales.">
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg: #050506;
-            --bg-deep: #020203;
-            --surface: #0c0c0e;
-            --surface-hover: #121215;
-            --border: #1c1c1f;
-            --border-strong: #2b2b30;
-            --ivory: #f5f5f2;
-            --ivory-soft: #ecece8;
-            --stone: #a8a8a3;
-            --stone-dim: #73736e;
-            --signal: #25d366;
-            --display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            --mono: 'JetBrains Mono', ui-monospace, monospace;
+            --negro: #020203;
+            --noche: #050506;
+            --superficie: #0c0c0e;
+            --borde: rgba(255, 255, 255, 0.10);
+            --borde-fuerte: rgba(255, 255, 255, 0.22);
+            --hueso: #f5f5f2;
+            --humo: #a8a8a3;
+            --ceniza: #6e6e6a;
+            --vivo: #25d366;
+            --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            --font-serif: 'Instrument Serif', Georgia, serif;
+            --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+            --ease-lujo: cubic-bezier(0.16, 1, 0.3, 1);
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        html { scroll-behavior: smooth; }
+        html { scroll-behavior: smooth; background: var(--noche); }
 
         body {
-            font-family: var(--sans);
-            background-color: var(--bg);
-            color: var(--ivory);
-            line-height: 1.6;
-            -webkit-font-smoothing: antialiased;
+            font-family: var(--font-sans);
+            background-color: var(--noche);
+            color: var(--hueso);
+            line-height: 1.55;
             overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Subtle film grain overlay */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            opacity: 0.032;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
         }
 
         a { color: inherit; text-decoration: none; }
 
-        .wrap {
-            max-width: 1120px;
+        /* Fixed Morphing Particle Canvas */
+        #puntosLienzo {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+            transition: opacity 0.7s ease;
+            -webkit-mask-image: radial-gradient(82% 80% at 50% 50%, #000 60%, transparent 100%);
+            mask-image: radial-gradient(82% 80% at 50% 50%, #000 60%, transparent 100%);
+        }
+
+        /* Floating Pill Header + Chapter Progress Bar */
+        #cabecera {
+            position: fixed;
+            inset: 12px 0 auto 0;
+            z-index: 60;
+            padding: 0 14px;
+        }
+
+        .nav-pill {
+            max-width: 76rem;
             margin: 0 auto;
-            padding: 0 28px;
-        }
-
-        /* Header */
-        header {
-            position: sticky;
-            top: 0;
-            z-index: 50;
-            background: rgba(5, 5, 6, 0.84);
-            backdrop-filter: blur(16px);
-            border-bottom: 1px solid var(--border);
-        }
-
-        .topbar {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            height: 72px;
-            gap: 16px;
+            gap: 14px;
+            border-radius: 999px;
+            border: 1px solid var(--borde);
+            background: rgba(5, 5, 6, 0.78);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 8px 8px 8px 18px;
+            box-shadow: 0 20px 60px -30px rgba(0, 0, 0, 0.95);
         }
 
-        .brand {
+        .marca {
             display: inline-flex;
             align-items: center;
-            gap: 12px;
-            font-family: var(--display);
-            font-weight: 700;
-            font-size: 1.05rem;
-            letter-spacing: -0.02em;
+            gap: 11px;
+            min-height: 40px;
         }
 
-        .brand-mark {
+        .marca-logo {
             width: 34px;
             height: 34px;
-            border-radius: 9px;
-            background: var(--surface);
-            border: 1px solid var(--border-strong);
+            border-radius: 10px;
+            background: #101013;
+            border: 1px solid var(--borde-fuerte);
             padding: 4px;
             display: flex;
             align-items: center;
@@ -88,620 +109,1102 @@
             flex-shrink: 0;
         }
 
-        .brand-mark img {
+        .marca-logo img {
             width: 100%;
             height: 100%;
             object-fit: contain;
             display: block;
         }
 
-        .brand-ver {
-            font-family: var(--mono);
-            font-size: 0.7rem;
-            color: var(--stone);
-            border: 1px solid var(--border-strong);
-            padding: 2px 8px;
-            border-radius: 999px;
+        .marca-texto {
+            display: flex;
+            flex-direction: column;
+            line-height: 1;
+            gap: 3px;
         }
 
-        .nav {
+        .marca-nombre {
+            font-weight: 800;
+            font-size: 1.04rem;
+            letter-spacing: -0.02em;
+            color: var(--hueso);
+        }
+
+        .marca-linea {
+            display: flex;
+            height: 2px;
+            width: 100%;
+            border-radius: 999px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        .marca-linea span {
+            width: 55%;
+            background: var(--hueso);
+        }
+
+        .nav-links {
             display: flex;
             align-items: center;
-            gap: 28px;
-            font-size: 0.9rem;
-            color: var(--stone);
+            gap: 4px;
+            list-style: none;
         }
 
-        .nav a { transition: color 0.16s ease; }
-        .nav a:hover { color: var(--ivory); }
+        .nav-links a {
+            display: inline-flex;
+            align-items: center;
+            min-height: 40px;
+            padding: 0 14px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            color: var(--humo);
+            transition: color 0.2s ease, background 0.2s ease;
+        }
 
-        .pill-cta {
+        .nav-links a:hover {
+            color: var(--hueso);
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pildora {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            padding: 10px 20px;
+            gap: 9px;
+            min-height: 44px;
+            padding: 0 20px;
             border-radius: 999px;
-            font-size: 0.88rem;
+            font-size: 0.9rem;
             font-weight: 600;
-            background: var(--ivory);
-            color: var(--bg) !important;
-            transition: background 0.16s ease, transform 0.16s ease;
+            border: 1px solid var(--borde-fuerte);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--hueso);
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.08);
+            transition: transform 0.35s var(--ease-lujo), background 0.25s ease, border-color 0.25s ease;
+            cursor: pointer;
             white-space: nowrap;
         }
 
-        .pill-cta:hover {
-            background: var(--ivory-soft);
+        .pildora:hover {
+            border-color: var(--hueso);
+            background: rgba(245, 245, 242, 0.1);
             transform: translateY(-1px);
         }
 
-        .mobile-cta { display: none; }
-
-        /* Hero */
-        .hero {
-            padding: 112px 0 96px;
-            border-bottom: 1px solid var(--border);
+        .pildora-llena {
+            background: var(--hueso);
+            color: var(--negro) !important;
+            border-color: transparent;
+            box-shadow: 0 14px 44px -14px rgba(245, 245, 242, 0.65);
         }
 
-        .live-tag {
+        .pildora-llena:hover {
+            background: #ffffff;
+            border-color: transparent;
+        }
+
+        .menu-toggle {
+            display: none;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            border: 1px solid var(--borde);
+            background: transparent;
+            color: var(--hueso);
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .burger {
+            width: 16px;
+            height: 10px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .burger span {
+            display: block;
+            height: 1.5px;
+            width: 100%;
+            background: var(--hueso);
+            border-radius: 2px;
+            transition: transform 0.28s var(--ease-lujo);
+        }
+
+        .menu-toggle.abierto .burger span:first-child {
+            transform: translateY(4.2px) rotate(45deg);
+        }
+
+        .menu-toggle.abierto .burger span:last-child {
+            transform: translateY(-4.2px) rotate(-45deg);
+        }
+
+        /* Chapter scroll progress bar */
+        #capitulos {
+            max-width: 76rem;
+            margin: 8px auto 0;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .rotulo {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--humo);
+        }
+
+        #capituloNombre {
+            min-width: 11.5rem;
+            color: var(--hueso);
+        }
+
+        .barra-pista {
+            position: relative;
+            height: 1px;
+            flex: 1;
+            background: rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+            border-radius: 999px;
+        }
+
+        #capituloBarra {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            transform-origin: left;
+            transform: scaleX(0);
+            background: linear-gradient(90deg, var(--hueso), rgba(245, 245, 242, 0.35));
+        }
+
+        /* Mobile Dropdown Menu */
+        #menuMovil {
+            display: none;
+            max-width: 76rem;
+            margin: 8px auto 0;
+            border-radius: 24px;
+            border: 1px solid var(--borde);
+            background: rgba(5, 5, 6, 0.96);
+            backdrop-filter: blur(22px);
+            padding: 12px;
+        }
+
+        #menuMovil.visible { display: block; }
+
+        #menuMovil ul { list-style: none; display: grid; gap: 4px; }
+
+        #menuMovil a.m-link {
+            display: flex;
+            align-items: center;
+            min-height: 46px;
+            padding: 0 16px;
+            border-radius: 14px;
+            font-size: 1.02rem;
+            font-weight: 500;
+            color: var(--hueso);
+        }
+
+        #menuMovil a.m-link:hover { background: rgba(255, 255, 255, 0.06); }
+
+        /* Scrollytelling Stage (#escenario) */
+        main { position: relative; z-index: 10; }
+
+        #escenario { position: relative; }
+
+        .escena {
+            position: relative;
+            height: 135svh;
+        }
+
+        .escena-vista {
+            position: sticky;
+            top: 0;
+            height: 100svh;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+        }
+
+        .escena-caja {
+            max-width: 74rem;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+        }
+
+        .escena[data-encuadre="centro"] .escena-caja {
+            justify-content: center;
+            text-align: center;
+        }
+
+        .escena[data-encuadre="izq"] .escena-caja {
+            justify-content: flex-start;
+            text-align: left;
+        }
+
+        .escena[data-encuadre="der"] .escena-caja {
+            justify-content: flex-end;
+            text-align: left;
+        }
+
+        .leyenda {
+            max-width: 42rem;
+            pointer-events: none;
+            text-shadow: 0 0 26px var(--noche), 0 0 10px var(--noche);
+            will-change: transform, opacity;
+        }
+
+        .escena[data-encuadre="izq"] .leyenda,
+        .escena[data-encuadre="der"] .leyenda {
+            max-width: 32rem;
+        }
+
+        .leyenda a, .leyenda button {
+            pointer-events: auto;
+            text-shadow: none;
+        }
+
+        .estado-vivo {
             display: inline-flex;
             align-items: center;
-            gap: 9px;
-            font-family: var(--mono);
-            font-size: 0.76rem;
-            color: var(--stone);
-            border: 1px solid var(--border);
-            background: var(--surface);
+            gap: 8px;
             padding: 6px 14px;
             border-radius: 999px;
-            margin-bottom: 32px;
+            border: 1px solid var(--borde);
+            background: rgba(5, 5, 6, 0.72);
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--humo);
+            margin-bottom: 20px;
+            text-shadow: none;
         }
 
-        .live-dot {
+        .punto-verde {
             width: 7px;
             height: 7px;
             border-radius: 50%;
-            background: var(--signal);
-            box-shadow: 0 0 10px rgba(37, 211, 102, 0.7);
+            background: var(--vivo);
+            box-shadow: 0 0 10px var(--vivo);
         }
 
-        .hero h1 {
-            font-family: var(--display);
-            font-size: clamp(2.6rem, 6.2vw, 4.9rem);
+        .frase {
             font-weight: 700;
-            line-height: 1.03;
-            letter-spacing: -0.04em;
-            max-width: 920px;
-            margin-bottom: 28px;
+            letter-spacing: -0.045em;
+            line-height: 1.04;
+            font-size: clamp(1.9rem, min(4.4vw, 6.4svh), 3.5rem);
+            color: var(--hueso);
         }
 
-        .hero h1 .muted-line {
-            color: var(--stone-dim);
-            display: block;
+        .frase.grande {
+            font-size: clamp(2.35rem, min(5.8vw, 8.6svh), 4.7rem);
         }
 
-        .hero-lead {
-            font-size: clamp(1.05rem, 1.8vw, 1.24rem);
-            color: var(--stone);
-            max-width: 640px;
-            margin-bottom: 40px;
-            line-height: 1.65;
+        .serif-it {
+            font-family: var(--font-serif);
+            font-style: italic;
+            font-weight: 400;
+            letter-spacing: -0.015em;
+            color: var(--hueso);
         }
 
-        .hero-actions {
+        .bajada {
+            margin-top: 18px;
+            font-size: clamp(1rem, 1.35vw, 1.15rem);
+            color: var(--humo);
+            line-height: 1.62;
+        }
+
+        .acciones-escena {
+            margin-top: 28px;
             display: flex;
             flex-wrap: wrap;
-            gap: 14px;
-            margin-bottom: 64px;
+            gap: 12px;
         }
 
-        .btn-lg {
-            display: inline-flex;
-            align-items: center;
+        .escena[data-encuadre="centro"] .acciones-escena {
             justify-content: center;
-            gap: 10px;
-            padding: 15px 28px;
-            border-radius: 999px;
-            font-size: 0.95rem;
-            font-weight: 600;
-            transition: all 0.18s ease;
         }
 
-        .btn-ivory {
-            background: var(--ivory);
-            color: var(--bg);
+        .cifra-grande {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: clamp(2.6rem, min(7vw, 9.5svh), 5.2rem);
+            letter-spacing: -0.04em;
+            line-height: 1;
+            color: var(--hueso);
+            margin-bottom: 12px;
         }
 
-        .btn-ivory:hover {
-            background: #ffffff;
-            transform: translateY(-2px);
-        }
-
-        .btn-outline {
-            background: transparent;
-            color: var(--ivory);
-            border: 1px solid var(--border-strong);
-        }
-
-        .btn-outline:hover {
-            border-color: var(--ivory);
-            background: var(--surface);
-        }
-
-        .hero-strip {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            border-top: 1px solid var(--border);
-            padding-top: 32px;
-            gap: 24px;
-        }
-
-        .strip-item strong {
-            display: block;
-            font-family: var(--display);
-            font-size: 1.15rem;
-            font-weight: 600;
-            letter-spacing: -0.02em;
-            margin-bottom: 4px;
-        }
-
-        .strip-item span {
-            font-size: 0.86rem;
-            color: var(--stone);
-        }
-
-        /* Editorial Sections */
-        section {
-            padding: 96px 0;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .sec-label {
-            font-family: var(--mono);
-            font-size: 0.74rem;
-            color: var(--stone-dim);
+        .scroll-hint {
+            margin-top: 36px;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            letter-spacing: 0.16em;
             text-transform: uppercase;
-            letter-spacing: 0.12em;
+            color: var(--ceniza);
+        }
+
+        /* Solid Sections After Scrollytelling */
+        .seccion-solida {
+            position: relative;
+            z-index: 15;
+            background: rgba(5, 5, 6, 0.92);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid var(--borde);
+            padding: 110px 24px;
+        }
+
+        .contenedor {
+            max-width: 74rem;
+            margin: 0 auto;
+        }
+
+        .cabecera-sec {
+            max-width: 44rem;
+            margin-bottom: 56px;
+        }
+
+        .titulo-sec {
+            font-size: clamp(2rem, 4vw, 3.2rem);
+            font-weight: 700;
+            letter-spacing: -0.04em;
+            line-height: 1.06;
+            margin-top: 12px;
             margin-bottom: 16px;
         }
 
-        .sec-title {
-            font-family: var(--display);
-            font-size: clamp(1.9rem, 3.8vw, 3rem);
-            font-weight: 700;
-            letter-spacing: -0.035em;
-            line-height: 1.1;
-            max-width: 760px;
+        .desc-sec {
+            color: var(--humo);
+            font-size: 1.06rem;
+        }
+
+        /* Reveal animation helper */
+        [data-revelar] {
+            opacity: 0;
+            transform: translateY(24px);
+            transition: opacity 0.9s var(--ease-lujo), transform 0.9s var(--ease-lujo);
+        }
+
+        [data-revelar].revelado {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Benefits Bento */
+        .rejilla-beneficios {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .tarjeta {
+            background: rgba(12, 12, 14, 0.88);
+            border: 1px solid var(--borde);
+            border-radius: 24px;
+            padding: 30px 28px;
+            transition: transform 0.35s var(--ease-lujo), border-color 0.3s ease, background 0.3s ease;
+        }
+
+        .tarjeta:hover {
+            transform: translateY(-4px);
+            border-color: var(--borde-fuerte);
+            background: #111115;
+        }
+
+        .tarjeta-num {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--ceniza);
+            letter-spacing: 0.1em;
             margin-bottom: 18px;
         }
 
-        .sec-desc {
-            color: var(--stone);
-            font-size: 1.04rem;
-            max-width: 600px;
-            margin-bottom: 52px;
-        }
-
-        /* Feature Grid */
-        .grid-3 {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 1px;
-            background: var(--border);
-            border: 1px solid var(--border);
-        }
-
-        .cell {
-            background: var(--surface);
-            padding: 34px 30px;
-            transition: background 0.18s ease;
-        }
-
-        .cell:hover { background: var(--surface-hover); }
-
-        .cell-num {
-            font-family: var(--mono);
-            font-size: 0.74rem;
-            color: var(--stone-dim);
-            margin-bottom: 20px;
-        }
-
-        .cell h3 {
-            font-family: var(--display);
-            font-size: 1.2rem;
+        .tarjeta h3 {
+            font-size: 1.22rem;
             font-weight: 600;
-            letter-spacing: -0.02em;
+            letter-spacing: -0.025em;
             margin-bottom: 10px;
         }
 
-        .cell p {
-            font-size: 0.93rem;
-            color: var(--stone);
-            line-height: 1.65;
+        .tarjeta p {
+            color: var(--humo);
+            font-size: 0.94rem;
+            line-height: 1.62;
         }
 
-        /* Downloads */
-        .dl-grid {
+        /* Downloads Section */
+        .rejilla-descargas {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 16px;
         }
 
         .dl-card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 26px;
+            background: rgba(12, 12, 14, 0.92);
+            border: 1px solid var(--borde);
+            border-radius: 24px;
+            padding: 28px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            gap: 20px;
-            transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+            gap: 22px;
+            transition: transform 0.35s var(--ease-lujo), border-color 0.3s ease, background 0.3s ease;
         }
 
         .dl-card:hover {
-            border-color: var(--ivory);
-            background: var(--surface-hover);
-            transform: translateY(-2px);
+            transform: translateY(-4px);
+            border-color: var(--hueso);
         }
 
-        .dl-card.featured {
-            background: var(--ivory);
-            color: var(--bg);
-            border-color: var(--ivory);
+        .dl-card.destacada {
+            background: var(--hueso);
+            color: var(--negro);
+            border-color: transparent;
+            box-shadow: 0 24px 60px -24px rgba(245, 245, 242, 0.45);
         }
 
-        .dl-card.featured .dl-sub { color: #3f3f46; }
-        .dl-card.featured .dl-go { color: var(--bg); }
+        .dl-card.destacada .dl-desc { color: #3f3f46; }
+        .dl-card.destacada .dl-cta { color: var(--negro); }
+        .dl-card.destacada .dl-tag {
+            background: var(--negro);
+            color: var(--hueso);
+            border-color: transparent;
+        }
 
-        .dl-name {
-            font-family: var(--display);
+        .dl-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .dl-tag {
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--borde);
+            color: var(--humo);
+        }
+
+        .dl-titulo {
+            font-size: 1.2rem;
             font-weight: 700;
-            font-size: 1.12rem;
-            letter-spacing: -0.02em;
+            letter-spacing: -0.025em;
         }
 
-        .dl-sub {
-            font-size: 0.88rem;
-            color: var(--stone);
+        .dl-desc {
+            font-size: 0.9rem;
+            color: var(--humo);
             margin-top: 6px;
         }
 
-        .dl-go {
-            font-family: var(--mono);
-            font-size: 0.78rem;
-            color: var(--ivory);
-            font-weight: 500;
+        .dl-cta {
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--hueso);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
 
-        .cli-strip {
-            margin-top: 24px;
-            background: var(--bg-deep);
-            border: 1px solid var(--border);
-            border-radius: 12px;
+        .terminal-bar {
+            margin-top: 22px;
+            border-radius: 20px;
+            border: 1px solid var(--borde);
+            background: var(--negro);
             padding: 18px 22px;
-            font-family: var(--mono);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            font-family: var(--font-mono);
             font-size: 0.82rem;
-            color: var(--stone);
+        }
+
+        .terminal-cmd {
+            color: var(--humo);
             overflow-x: auto;
         }
 
-        .cli-strip strong { color: var(--ivory); font-weight: 500; }
+        .terminal-cmd strong { color: var(--hueso); font-weight: 500; }
 
-        /* Technical Accordion */
-        .tech-box {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 26px 30px;
+        .copy-btn {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            padding: 8px 14px;
+            border-radius: 999px;
+            border: 1px solid var(--borde-fuerte);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--hueso);
+            cursor: pointer;
+            transition: background 0.2s ease;
         }
 
-        .tech-box summary {
-            cursor: pointer;
+        .copy-btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+        /* Separate Technical Accordion */
+        .acordeon-tec {
+            margin-top: 44px;
+            border-radius: 24px;
+            border: 1px solid var(--borde);
+            background: rgba(12, 12, 14, 0.9);
+            padding: 24px 28px;
+        }
+
+        .acordeon-tec summary {
             list-style: none;
+            cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
-            font-family: var(--display);
             font-weight: 600;
-            font-size: 1.06rem;
+            font-size: 1.04rem;
         }
 
-        .tech-box summary::-webkit-details-marker { display: none; }
+        .acordeon-tec summary::-webkit-details-marker { display: none; }
 
-        .tech-chip {
-            font-family: var(--mono);
-            font-size: 0.74rem;
-            color: var(--stone);
-            border: 1px solid var(--border-strong);
-            padding: 4px 12px;
-            border-radius: 999px;
-            white-space: nowrap;
-        }
-
-        .tech-grid {
+        .tec-grid {
             margin-top: 24px;
             padding-top: 24px;
-            border-top: 1px solid var(--border);
+            border-top: 1px solid var(--borde);
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 24px;
+            gap: 22px;
         }
 
-        .tech-item h4 {
-            font-family: var(--display);
-            font-size: 0.98rem;
-            margin-bottom: 6px;
-        }
-
-        .tech-item p {
-            font-size: 0.88rem;
-            color: var(--stone);
-            margin-bottom: 8px;
-        }
-
-        .tech-item a {
-            font-family: var(--mono);
+        .tec-item h4 { font-size: 0.98rem; margin-bottom: 6px; }
+        .tec-item p { font-size: 0.88rem; color: var(--humo); margin-bottom: 8px; }
+        .tec-item a {
+            font-family: var(--font-mono);
             font-size: 0.78rem;
-            color: var(--ivory);
+            color: var(--hueso);
             text-decoration: underline;
             text-underline-offset: 4px;
         }
 
-        /* Footer */
-        footer {
-            padding: 44px 0 56px;
-            font-size: 0.85rem;
-            color: var(--stone-dim);
+        /* Cinematic Curtain Footer (#pie) */
+        .pie {
+            position: relative;
+            z-index: 15;
+            min-height: 92svh;
+            background: var(--negro);
+            border-top: 1px solid var(--borde);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 72px 0 36px;
         }
 
-        .foot-row {
+        .pie-rejilla {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+            background-size: 60px 60px;
+            -webkit-mask-image: radial-gradient(80% 70% at 50% 40%, #000 20%, transparent 75%);
+            mask-image: radial-gradient(80% 70% at 50% 40%, #000 20%, transparent 75%);
+        }
+
+        .pie-luz {
+            position: absolute;
+            left: 50%;
+            top: 42%;
+            width: min(680px, 90vw);
+            height: 360px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            filter: blur(24px);
+            background: radial-gradient(closest-side, rgba(245, 245, 242, 0.15), rgba(245, 245, 242, 0.04) 55%, transparent);
+            animation: respira 9s ease-in-out infinite;
+        }
+
+        @keyframes respira {
+            50% { opacity: 0.58; transform: translate(-50%, -50%) scale(1.09); }
+        }
+
+        /* Infinite Marquee */
+        .marquee-wrap {
+            position: relative;
+            overflow: hidden;
+            border-top: 1px solid var(--borde);
+            border-bottom: 1px solid var(--borde);
+            padding: 14px 0;
+            background: rgba(255, 255, 255, 0.015);
+        }
+
+        .marquee-track {
+            display: flex;
+            width: max-content;
+            animation: corre 36s linear infinite;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--humo);
+        }
+
+        .marquee-track span {
+            padding: 0 28px;
+            white-space: nowrap;
+        }
+
+        @keyframes corre {
+            to { transform: translateX(-50%); }
+        }
+
+        .pie-centro {
+            position: relative;
+            text-align: center;
+            padding: 64px 24px 40px;
+            max-width: 54rem;
+            margin: 0 auto;
+        }
+
+        .pie-centro h2 {
+            font-size: clamp(2.2rem, 5vw, 4rem);
+            font-weight: 700;
+            letter-spacing: -0.045em;
+            line-height: 1.04;
+            margin-bottom: 24px;
+        }
+
+        .pie-gigante {
+            position: relative;
+            text-align: center;
+            font-weight: 800;
+            font-size: clamp(3.6rem, 15.5vw, 13.5rem);
+            letter-spacing: -0.06em;
+            line-height: 0.86;
+            color: rgba(245, 245, 242, 0.92);
+            user-select: none;
+            overflow: hidden;
+            padding: 0 12px;
+        }
+
+        .pie-gigante span {
+            display: inline-block;
+            opacity: 0;
+            transform: translateY(38%);
+            transition: opacity 1.2s var(--ease-lujo), transform 1.4s var(--ease-lujo);
+        }
+
+        .pie.vivo .pie-gigante span {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .pie-meta {
+            position: relative;
+            max-width: 74rem;
+            width: 100%;
+            margin: 26px auto 0;
+            padding: 0 24px;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
+            font-size: 0.84rem;
+            color: var(--ceniza);
         }
 
-        .foot-links {
+        .pie-links {
             display: flex;
             flex-wrap: wrap;
-            gap: 22px;
+            gap: 20px;
         }
 
-        .foot-links a:hover { color: var(--ivory); }
+        .pie-links a:hover { color: var(--hueso); }
 
-        @media (max-width: 900px) {
-            .wrap { padding: 0 18px; }
-            .topbar { height: 62px; }
-            .nav { display: none; }
-            .mobile-cta { display: inline-flex; padding: 8px 15px; font-size: 0.82rem; }
-            .hero { padding: 52px 0 60px; }
-            .hero-actions { margin-bottom: 44px; }
-            .hero-actions .btn-lg { width: 100%; }
-            .hero-strip { grid-template-columns: repeat(2, 1fr); gap: 20px; }
-            section { padding: 64px 0; }
-            .grid-3, .dl-grid, .tech-grid { grid-template-columns: 1fr; }
-            .cell { padding: 26px 22px; }
-            .tech-box { padding: 20px; }
+        .corazon {
+            display: inline-block;
+            color: var(--hueso);
+            animation: late 1.6s ease-in-out infinite;
+        }
+
+        @keyframes late {
+            0%, 60%, 100% { transform: scale(1); }
+            15% { transform: scale(1.25); }
+            30% { transform: scale(0.94); }
+            45% { transform: scale(1.15); }
+        }
+
+        @media (max-width: 960px) {
+            .nav-links { display: none; }
+            .menu-toggle { display: inline-flex; }
+            #capitulos { display: none; }
+            .escena { height: 120svh; }
+            .escena[data-encuadre="izq"] .escena-caja,
+            .escena[data-encuadre="der"] .escena-caja {
+                justify-content: center;
+                text-align: center;
+            }
+            .escena[data-encuadre="izq"] .leyenda,
+            .escena[data-encuadre="der"] .leyenda {
+                background: rgba(5, 5, 6, 0.76);
+                backdrop-filter: blur(8px);
+                border: 1px solid var(--borde);
+                border-radius: 24px;
+                padding: 24px 20px;
+            }
+            .acciones-escena { justify-content: center; }
+            .acciones-escena .pildora { width: 100%; }
+            .rejilla-beneficios, .rejilla-descargas, .tec-grid {
+                grid-template-columns: 1fr;
+            }
+            .seccion-solida { padding: 72px 18px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            [data-revelar] { opacity: 1; transform: none; transition: none; }
+            .pie-gigante span { opacity: 1; transform: none; }
+            .marquee-track, .pie-luz, .corazon { animation: none; }
         }
     </style>
 </head>
 <body>
 
-<header>
-    <div class="wrap topbar">
-        <a href="#" class="brand">
-            <span class="brand-mark"><img src="assets/logo.png" alt="HiveBear"></span>
-            <span>HiveBear</span>
-            <span class="brand-ver">v0.2.49</span>
+<canvas id="puntosLienzo" aria-hidden="true"></canvas>
+
+<header id="cabecera">
+    <nav class="nav-pill" aria-label="Principal">
+        <a href="#inicio" class="marca">
+            <span class="marca-logo"><img src="assets/logo.png" alt="HiveBear"></span>
+            <span class="marca-texto">
+                <span class="marca-nombre">HIVEBEAR</span>
+                <span class="marca-linea" aria-hidden="true"><span></span></span>
+            </span>
         </a>
-        <nav class="nav">
-            <a href="#ecosistema">Ecosistema</a>
-            <a href="#como-empezar">Cómo empezar</a>
-            <a href="#descargas">Descargar</a>
-            <a href="dashboard.html">Red en vivo</a>
-            <a href="#descargas" class="pill-cta">Descargar gratis</a>
-        </nav>
-        <a href="#descargas" class="pill-cta mobile-cta">Descargar ↓</a>
+
+        <ul class="nav-links">
+            <li><a href="#ecosistema">Qué hace</a></li>
+            <li><a href="#agentes">Agentes</a></li>
+            <li><a href="#beneficios">Beneficios</a></li>
+            <li><a href="dashboard.html">Red en vivo</a></li>
+            <li><a href="#tecnico">Zona técnica</a></li>
+        </ul>
+
+        <div class="nav-right">
+            <a href="#descargas" class="pildora pildora-llena">Descargar gratis</a>
+            <button id="abrirMenu" class="menu-toggle" type="button" aria-expanded="false" aria-label="Abrir menú">
+                <span class="burger" aria-hidden="true"><span></span><span></span></span>
+            </button>
+        </div>
+    </nav>
+
+    <div id="capitulos" aria-hidden="true">
+        <span id="capituloNombre" class="rotulo">00 · Inicio</span>
+        <span class="barra-pista"><span id="capituloBarra"></span></span>
+    </div>
+
+    <div id="menuMovil">
+        <ul>
+            <li><a class="m-link" href="#ecosistema">Qué hace HiveBear</a></li>
+            <li><a class="m-link" href="#agentes">Agentes especializados</a></li>
+            <li><a class="m-link" href="#beneficios">Beneficios y pasos</a></li>
+            <li><a class="m-link" href="dashboard.html">Ver red en vivo</a></li>
+            <li><a class="m-link" href="#tecnico">Zona técnica</a></li>
+            <li style="margin-top:8px;"><a class="pildora pildora-llena" style="width:100%;" href="#descargas">Descargar HiveBear v0.2.49</a></li>
+        </ul>
     </div>
 </header>
 
-<main>
-    <section class="hero">
-        <div class="wrap">
-            <div class="live-tag">
-                <span class="live-dot"></span>
-                Ecosistema activo · PC, Android y Termux
+<main id="contenido">
+    <!-- SCROLLYTELLING STAGE -->
+    <div id="escenario">
+        <!-- Escena 1: Inicio -->
+        <section id="inicio" class="escena" data-escena data-forma="chat" data-encuadre="centro" data-capitulo="00 · Inicio">
+            <div class="escena-vista">
+                <div class="escena-caja">
+                    <div class="leyenda">
+                        <div>
+                            <span class="estado-vivo"><span class="punto-verde"></span> v0.2.49 activo · PC, Android y Termux</span>
+                            <h1 class="frase grande">
+                                Pagar mensualidades por usar IA <span class="serif-it">ya pasó de moda.</span>
+                            </h1>
+                        </div>
+                        <div>
+                            <p class="bajada">
+                                Conecta tu computadora y tu teléfono Android para tener inteligencia artificial potente, privada y gratuita estés donde estés.
+                            </p>
+                            <div class="acciones-escena">
+                                <a href="#descargas" class="pildora pildora-llena">Descargar gratis ↓</a>
+                                <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk" class="pildora">Bajar APK Android</a>
+                            </div>
+                            <div class="scroll-hint">Desliza para recorrer el ecosistema ↓</div>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <h1>
-                Tu propia red de IA.
-                <span class="muted-line">Sin suscripciones mensuales.</span>
-            </h1>
-            <p class="hero-lead">
-                Conecta tu computadora y tu teléfono Android por WiFi o datos móviles 4G/5G.
-                Chatea con modelos locales, crea agentes especializados y comparte cómputo con total privacidad.
-            </p>
-            <div class="hero-actions">
-                <a href="#descargas" class="btn-lg btn-ivory">Descargar HiveBear v0.2.49 ↓</a>
-                <a href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk" class="btn-lg btn-outline">Bajar APK Android</a>
-                <a href="dashboard.html" class="btn-lg btn-outline">Ver red en vivo ↗</a>
+        </section>
+
+        <!-- Escena 2: Ecosistema Mesh -->
+        <section id="ecosistema" class="escena" data-escena data-forma="red" data-encuadre="centro" data-capitulo="01 · Tu Propia Red">
+            <div class="escena-vista">
+                <div class="escena-caja">
+                    <div class="leyenda">
+                        <div>
+                            <p class="rotulo" style="margin-bottom:12px;">01 · Red conectada</p>
+                            <h2 class="frase grande">
+                                Ahora tus dispositivos forman <span class="serif-it">un solo cerebro.</span>
+                            </h2>
+                        </div>
+                        <div>
+                            <p class="bajada">
+                                Tu PC pone la potencia desde casa. Tu celular recibe las respuestas al instante por WiFi local o con tu plan de datos 4G/5G en la calle.
+                            </p>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="hero-strip">
-                <div class="strip-item">
-                    <strong>$0 para empezar</strong>
-                    <span>Uso local y WiFi LAN gratis para siempre.</span>
+        </section>
+
+        <!-- Escena 3: Móvil sin calor -->
+        <section id="movil" class="escena" data-escena data-forma="telefono" data-encuadre="izq" data-capitulo="02 · Móvil Ligero">
+            <div class="escena-vista">
+                <div class="escena-caja">
+                    <div class="leyenda">
+                        <div>
+                            <p class="rotulo" style="margin-bottom:12px;">02 · En tu bolsillo</p>
+                            <h2 class="frase">
+                                Tu teléfono vuela. <span class="serif-it">Sin calentarse ni llenarse.</span>
+                            </h2>
+                        </div>
+                        <div>
+                            <p class="bajada">
+                                No necesitas descargar archivos gigantes en Android. Pulsa «PC Mesh», adjunta fotos o documentos y conversa con fluidez mientras cuidas tu batería.
+                            </p>
+                        </div>
+                    </div>
                 </div>
-                <div class="strip-item">
-                    <strong>WiFi y 4G/5G</strong>
-                    <span>Funciona en casa y en la calle sin abrir puertos.</span>
+            </div>
+        </section>
+
+        <!-- Escena 4: Agentes Especializados -->
+        <section id="agentes" class="escena" data-escena data-forma="constelacion" data-encuadre="der" data-capitulo="03 · Agentes por Áreas">
+            <div class="escena-vista">
+                <div class="escena-caja">
+                    <div class="leyenda">
+                        <div>
+                            <p class="rotulo" style="margin-bottom:12px;">03 · Biblioteca viva</p>
+                            <h2 class="frase">
+                                Agentes que dominan <span class="serif-it">cada especialidad.</span>
+                            </h2>
+                        </div>
+                        <div>
+                            <p class="bajada">
+                                Usa especialistas listos en código, sistemas, análisis o voz, o crea tus propios agentes profesionales para compartirlos y ganar Karma en la comunidad.
+                            </p>
+                        </div>
+                    </div>
                 </div>
-                <div class="strip-item">
-                    <strong>Agentes por áreas</strong>
-                    <span>Crea, usa y comparte agentes especializados.</span>
+            </div>
+        </section>
+
+        <!-- Escena 5: Recuperación y Cifras -->
+        <section id="resiliencia" class="escena" data-escena data-forma="anillos" data-encuadre="centro" data-capitulo="04 · Sin Interrupciones">
+            <div class="escena-vista">
+                <div class="escena-caja">
+                    <div class="leyenda">
+                        <div>
+                            <div class="cifra-grande"><span data-contar="100">000</span>%</div>
+                            <h2 class="frase">
+                                Si un nodo cae, tu respuesta <span class="serif-it">se recupera sola.</span>
+                            </h2>
+                        </div>
+                        <div>
+                            <p class="bajada">
+                                Y si cambias de aplicación o abres otro chat nuevo en pleno camino, cada conversación sigue y se guarda exactamente en su lugar.
+                            </p>
+                            <div class="acciones-escena">
+                                <a href="#descargas" class="pildora pildora-llena">Instalar en menos de 2 minutos ↓</a>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div class="strip-item">
-                    <strong>Privacidad real</strong>
-                    <span>Historial en tu dispositivo y código abierto.</span>
-                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- SOLID SECTION: BENEFICIOS Y PASOS -->
+    <section id="beneficios" class="seccion-solida" data-capitulo="05 · Beneficios">
+        <div class="contenedor">
+            <div class="cabecera-sec" data-revelar="0">
+                <p class="rotulo">En pocas palabras</p>
+                <h2 class="titulo-sec">Potencia profesional, <span class="serif-it">tan fácil que cualquiera puede usarla.</span></h2>
+                <p class="desc-sec">Todo lo que necesitas para usar IA todos los días sin facturas sorpresas ni límites artificiales.</p>
+            </div>
+
+            <div class="rejilla-beneficios">
+                <article class="tarjeta" data-revelar="0.05">
+                    <div class="tarjeta-num">01 · AHORRO REAL</div>
+                    <h3>$0 en suscripciones</h3>
+                    <p>Úsalo gratis en tu propia PC, en tu red WiFi de casa o conectándote a los nodos abiertos de la comunidad.</p>
+                </article>
+                <article class="tarjeta" data-revelar="0.12">
+                    <div class="tarjeta-num">02 · MOVILIDAD TOTAL</div>
+                    <h3>WiFi en casa, 4G/5G afuera</h3>
+                    <p>Pasa del escritorio a la calle sin tocar puertos del router ni configuraciones complicadas.</p>
+                </article>
+                <article class="tarjeta" data-revelar="0.18">
+                    <div class="tarjeta-num">03 · PRIVACIDAD</div>
+                    <h3>Tus chats se quedan contigo</h3>
+                    <p>Tus conversaciones se guardan localmente en tu equipo. Sin cuentas obligatorias ni rastreo comercial.</p>
+                </article>
+                <article class="tarjeta" data-revelar="0.08">
+                    <div class="tarjeta-num">04 · COMUNIDAD</div>
+                    <h3>Gana Karma ayudando</h3>
+                    <p>Cuando dejas tu PC compartiendo capacidad libre, sumas Karma automáticamente para tener prioridad VIP.</p>
+                </article>
+                <article class="tarjeta" data-revelar="0.15">
+                    <div class="tarjeta-num">05 · MULTI-CHAT</div>
+                    <h3>Varias tareas sin cruzarse</h3>
+                    <p>Minimiza el APK o abre conversaciones nuevas: cada respuesta aterriza limpia en su propio historial.</p>
+                </article>
+                <article class="tarjeta" data-revelar="0.22">
+                    <div class="tarjeta-num">06 · ECOSISTEMA</div>
+                    <h3>PC, Android APK y Termux</h3>
+                    <p>Interfaz visual moderna para todos o terminal ultraligera en Termux conectada a tus agentes y voz.</p>
+                </article>
             </div>
         </div>
     </section>
 
-    <section id="ecosistema">
-        <div class="wrap">
-            <div class="sec-label">01 · Ecosistema</div>
-            <h2 class="sec-title">Potencia profesional, tan fácil que cualquiera puede usarla.</h2>
-            <p class="sec-desc">
-                Un solo ecosistema que une tu PC, tu móvil Android y la comunidad para que la inteligencia artificial trabaje para ti.
-            </p>
-
-            <div class="grid-3">
-                <article class="cell">
-                    <div class="cell-num">01</div>
-                    <h3>Tu móvil sin calor ni lag</h3>
-                    <p>Chatea desde Android usando la potencia de tu PC o de la red, sin descargar modelos gigantes en el teléfono.</p>
-                </article>
-                <article class="cell">
-                    <div class="cell-num">02</div>
-                    <h3>Contigo en cualquier lugar</h3>
-                    <p>En casa conecta directo por WiFi local. Fuera de casa sigue funcionando automáticamente con tus datos 4G/5G.</p>
-                </article>
-                <article class="cell">
-                    <div class="cell-num">03</div>
-                    <h3>Agentes especializados</h3>
-                    <p>Elige agentes listos para programación, sistemas, análisis o voz, o crea y publica los tuyos en la biblioteca.</p>
-                </article>
-                <article class="cell">
-                    <div class="cell-num">04</div>
-                    <h3>Multi-chat limpio</h3>
-                    <p>Haz una pregunta, cambia de app o abre otro chat nuevo: cada conversación se guarda y termina en su lugar.</p>
-                </article>
-                <article class="cell">
-                    <div class="cell-num">05</div>
-                    <h3>Recuperación automática</h3>
-                    <p>Si un equipo de la red se desconecta en medio de una respuesta, HiveBear reanuda sin hacerte empezar de cero.</p>
-                </article>
-                <article class="cell">
-                    <div class="cell-num">06</div>
-                    <h3>Economía de Karma</h3>
-                    <p>Comparte el tiempo libre de tu PC para acumular Karma verificable y obtén prioridad máxima en toda la red.</p>
-                </article>
+    <!-- SOLID SECTION: DESCARGAS -->
+    <section id="descargas" class="seccion-solida" data-capitulo="06 · Descargas">
+        <div class="contenedor">
+            <div class="cabecera-sec" data-revelar="0">
+                <p class="rotulo">Descargas oficiales · v0.2.49</p>
+                <h2 class="titulo-sec">Elige tu equipo y <span class="serif-it">empieza hoy.</span></h2>
+                <p class="desc-sec">Instaladores verificados y compilados automáticamente desde el repositorio oficial.</p>
             </div>
-        </div>
-    </section>
 
-    <section id="como-empezar">
-        <div class="wrap">
-            <div class="sec-label">02 · En 2 minutos</div>
-            <h2 class="sec-title">Tres pasos y estás dentro.</h2>
-            <p class="sec-desc">Sin configuraciones complejas ni tarjetas de crédito.</p>
+            <div class="rejilla-descargas">
+                <a class="dl-card destacada" data-revelar="0.04" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk">
+                    <div>
+                        <div class="dl-top">
+                            <span class="dl-titulo">Android APK</span>
+                            <span class="dl-tag">Recomendado</span>
+                        </div>
+                        <p class="dl-desc">Para celulares modernos (ARM64). Conexión directa a PC por WiFi y datos móviles 4G/5G.</p>
+                    </div>
+                    <span class="dl-cta">Descargar HiveBear-arm64.apk ↓</span>
+                </a>
 
-            <div class="grid-3">
-                <div class="cell">
-                    <div class="cell-num">PASO 01</div>
-                    <h3>Instala en tu dispositivo</h3>
-                    <p>Descarga HiveBear para Windows, macOS, Linux o el APK oficial de Android.</p>
+                <a class="dl-card" data-revelar="0.10" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64-setup.exe">
+                    <div>
+                        <div class="dl-top">
+                            <span class="dl-titulo">Windows PC</span>
+                            <span class="dl-tag">64-bit</span>
+                        </div>
+                        <p class="dl-desc">Instalador rápido para Windows 10 y 11. Ejecuta modelos locales y comparte con tu móvil.</p>
+                    </div>
+                    <span class="dl-cta">Descargar .exe ↓</span>
+                </a>
+
+                <a class="dl-card" data-revelar="0.16" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.dmg">
+                    <div>
+                        <div class="dl-top">
+                            <span class="dl-titulo">macOS</span>
+                            <span class="dl-tag">Apple / Intel</span>
+                        </div>
+                        <p class="dl-desc">Optimizado para Mac con chips M1–M4 y procesadores Intel.</p>
+                    </div>
+                    <span class="dl-cta">Descargar .dmg ↓</span>
+                </a>
+
+                <a class="dl-card" data-revelar="0.08" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x86_64.AppImage">
+                    <div>
+                        <div class="dl-top">
+                            <span class="dl-titulo">Linux</span>
+                            <span class="dl-tag">AppImage</span>
+                        </div>
+                        <p class="dl-desc">Portable para cualquier distribución Linux x86_64 sin dependencias extra.</p>
+                    </div>
+                    <span class="dl-cta">Descargar AppImage ↓</span>
+                </a>
+
+                <a class="dl-card" data-revelar="0.14" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.apk">
+                    <div>
+                        <div class="dl-top">
+                            <span class="dl-titulo">Android Universal</span>
+                            <span class="dl-tag">Multi-ABI</span>
+                        </div>
+                        <p class="dl-desc">Compatible con dispositivos Android anteriores o arquitecturas mixtas.</p>
+                    </div>
+                    <span class="dl-cta">Descargar APK Universal ↓</span>
+                </a>
+
+                <a class="dl-card" data-revelar="0.20" href="https://github.com/kuromi04/TermuxHiveBear" target="_blank">
+                    <div>
+                        <div class="dl-top">
+                            <span class="dl-titulo">Termux CLI</span>
+                            <span class="dl-tag">Terminal</span>
+                        </div>
+                        <p class="dl-desc">Menú interactivo bilingüe en terminal Android con soporte para agentes y voz.</p>
+                    </div>
+                    <span class="dl-cta">Abrir TermuxHiveBear ↗</span>
+                </a>
+            </div>
+
+            <div class="terminal-bar" data-revelar="0.22">
+                <div class="terminal-cmd">
+                    CLI Linux / macOS: <strong id="cmdInstall">curl -fsSL https://raw.githubusercontent.com/kuromi04/HiveBear/main/install.sh | bash</strong>
                 </div>
-                <div class="cell">
-                    <div class="cell-num">PASO 02</div>
-                    <h3>Conecta tu PC o elige modelo</h3>
-                    <p>Descarga un modelo en un clic o pulsa «PC Mesh» en tu celular para usar el de tu computadora.</p>
-                </div>
-                <div class="cell">
-                    <div class="cell-num">PASO 03</div>
-                    <h3>Chatea y crea agentes</h3>
-                    <p>Adjunta archivos o imágenes, usa agentes especializados y gana Karma compartiendo cómputo.</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section id="descargas">
-        <div class="wrap">
-            <div class="sec-label">03 · Descargas oficiales · v0.2.49</div>
-            <h2 class="sec-title">Descarga HiveBear hoy.</h2>
-            <p class="sec-desc">Compilado directamente desde el código fuente abierto en GitHub.</p>
-
-            <div class="dl-grid">
-                <a class="dl-card featured" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-arm64.apk">
-                    <div>
-                        <div class="dl-name">Android (APK ARM64)</div>
-                        <div class="dl-sub">Recomendado · WiFi LAN y datos móviles 4G/5G.</div>
-                    </div>
-                    <span class="dl-go">Descargar APK ↓</span>
-                </a>
-                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x64-setup.exe">
-                    <div>
-                        <div class="dl-name">Windows (x64)</div>
-                        <div class="dl-sub">Instalador nativo para Windows 10 y 11.</div>
-                    </div>
-                    <span class="dl-go">Descargar .exe ↓</span>
-                </a>
-                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.dmg">
-                    <div>
-                        <div class="dl-name">macOS</div>
-                        <div class="dl-sub">Apple Silicon (M1–M4) e Intel.</div>
-                    </div>
-                    <span class="dl-go">Descargar .dmg ↓</span>
-                </a>
-                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear-x86_64.AppImage">
-                    <div>
-                        <div class="dl-name">Linux (AppImage)</div>
-                        <div class="dl-sub">Ejecutable portable para distribuciones x86_64.</div>
-                    </div>
-                    <span class="dl-go">Descargar AppImage ↓</span>
-                </a>
-                <a class="dl-card" href="https://github.com/kuromi04/HiveBear/releases/latest/download/HiveBear.apk">
-                    <div>
-                        <div class="dl-name">Android Universal</div>
-                        <div class="dl-sub">Multi-arquitectura para equipos anteriores.</div>
-                    </div>
-                    <span class="dl-go">Descargar APK Universal ↓</span>
-                </a>
-                <a class="dl-card" href="https://github.com/kuromi04/TermuxHiveBear" target="_blank">
-                    <div>
-                        <div class="dl-name">Termux CLI</div>
-                        <div class="dl-sub">Edición ligera de terminal para Android Termux.</div>
-                    </div>
-                    <span class="dl-go">Abrir TermuxHiveBear ↗</span>
-                </a>
+                <button class="copy-btn" id="copyBtn" type="button">Copiar comando</button>
             </div>
 
-            <div class="cli-strip">
-                Instalación rápida CLI (Linux / macOS): <strong>curl -fsSL https://raw.githubusercontent.com/kuromi04/HiveBear/main/install.sh | bash</strong>
-            </div>
-        </div>
-    </section>
-
-    <section id="tecnico" style="border-bottom: none; padding-bottom: 48px;">
-        <div class="wrap">
-            <details class="tech-box">
+            <!-- Separate Technical Section -->
+            <details id="tecnico" class="acordeon-tec" data-revelar="0.26">
                 <summary>
-                    <span>Arquitectura, Rust y Criptografía (Para desarrolladores y auditores)</span>
-                    <span class="tech-chip">Desplegar ↓</span>
+                    <span>🔬 Arquitectura en Rust, Criptografía y Código Fuente (Para desarrolladores y auditores)</span>
+                    <span class="dl-tag">Desplegar ↓</span>
                 </summary>
-                <div class="tech-grid">
-                    <div class="tech-item">
+                <div class="tec-grid">
+                    <div class="tec-item">
                         <h4>Paralelismo real por capas</h4>
-                        <p><code>InferencePlan</code> distribuye rangos de capas entre nodos y <code>MeshPipelineHandler</code> ejecuta cada etapa.</p>
-                        <a href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/scheduler/plan.rs" target="_blank">plan.rs →</a>
+                        <p><code>InferencePlan</code> reparte rangos de capas entre nodos y <code>MeshPipelineHandler</code> ejecuta cada etapa del modelo.</p>
+                        <a href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/scheduler/plan.rs" target="_blank">Ver scheduler/plan.rs →</a>
                     </div>
-                    <div class="tech-item">
-                        <h4>Checkpoints y failover automático</h4>
-                        <p><code>CheckpointStore</code> indexa activaciones por <code>(token, capa)</code> y <code>PipelineRecoveryCoordinator</code> reasigna nodos caídos.</p>
-                        <a href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/pipeline/recovery.rs" target="_blank">recovery.rs →</a>
+                    <div class="tec-item">
+                        <h4>Checkpoints y recuperación automática</h4>
+                        <p><code>CheckpointStore</code> indexa activaciones por <code>(token, capa)</code> y <code>PipelineRecoveryCoordinator</code> reasigna nodos caídos sin reiniciar.</p>
+                        <a href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-mesh/src/pipeline/recovery.rs" target="_blank">Ver pipeline/recovery.rs →</a>
                     </div>
-                    <div class="tech-item">
+                    <div class="tec-item">
                         <h4>Red P2P + Coordinador HTTPS Ed25519</h4>
-                        <p>Datos por QUIC/STUN en LAN e Internet, con fallback HTTPS Relay firmado con Ed25519 para NAT simétrico 4G/5G.</p>
-                        <a href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-coordinator/src/main.rs" target="_blank">coordinator/main.rs →</a>
+                        <p>Transporte QUIC/STUN con fallback automático a HTTPS Relay autenticado con firmas Ed25519 para redes móviles 4G/5G.</p>
+                        <a href="https://github.com/kuromi04/HiveBear/blob/main/crates/hivebear-coordinator/src/main.rs" target="_blank">Ver hivebear-coordinator →</a>
                     </div>
-                    <div class="tech-item">
+                    <div class="tec-item">
                         <h4>Especificación Karma y reclamo atómico</h4>
-                        <p>Recibos <code>WorkReceipt</code> Ed25519, inserción atómica (<code>DashMap::entry</code>, 0 TOCTOU) y filtros anti-spam.</p>
-                        <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">KARMA_SPEC.md →</a>
+                        <p>Recibos <code>WorkReceipt</code> Ed25519, inserción atómica (<code>DashMap::entry</code>, 0 TOCTOU) y moderación anti-spam en la biblioteca de agentes.</p>
+                        <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">Leer KARMA_SPEC.md →</a>
                     </div>
                 </div>
             </details>
@@ -709,17 +1212,467 @@
     </section>
 </main>
 
-<footer>
-    <div class="wrap foot-row">
-        <div>HiveBear v0.2.49 · <a href="https://github.com/kuromi04" target="_blank" style="color: var(--ivory);">@kuromi04</a> · Licencia MIT</div>
-        <div class="foot-links">
-            <a href="dashboard.html">Red en vivo</a>
-            <a href="how-it-works.html">Cómo funciona</a>
-            <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">Karma Spec</a>
-            <a href="https://github.com/kuromi04/HiveBear" target="_blank">GitHub</a>
+<!-- CINEMATIC CURTAIN FOOTER -->
+<footer id="pie" class="pie">
+    <div class="pie-rejilla" aria-hidden="true"></div>
+    <div class="pie-luz" aria-hidden="true"></div>
+
+    <div class="marquee-wrap" aria-hidden="true">
+        <div class="marquee-track">
+            <span>GRATIS PARA EMPEZAR · WIFI LAN Y DATOS 4G/5G · ANDROID APK · WINDOWS · MACOS · LINUX · TERMUX CLI · AGENTES ESPECIALIZADOS · PRIVACIDAD LOCAL ·</span>
+            <span>GRATIS PARA EMPEZAR · WIFI LAN Y DATOS 4G/5G · ANDROID APK · WINDOWS · MACOS · LINUX · TERMUX CLI · AGENTES ESPECIALIZADOS · PRIVACIDAD LOCAL ·</span>
+        </div>
+    </div>
+
+    <div class="pie-centro">
+        <p class="rotulo" style="margin-bottom:14px;">Empieza en menos de 2 minutos</p>
+        <h2>Únete a la manada y lleva tu <span class="serif-it">propia IA a todas partes.</span></h2>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;">
+            <a href="#descargas" class="pildora pildora-llena">Descargar HiveBear v0.2.49</a>
+            <a href="dashboard.html" class="pildora">Ver red en vivo ↗</a>
+            <a href="https://github.com/kuromi04/HiveBear" target="_blank" class="pildora">Repositorio GitHub ↗</a>
+        </div>
+    </div>
+
+    <div>
+        <div class="pie-gigante" aria-hidden="true"><span>HIVEBEAR</span></div>
+        <div class="pie-meta">
+            <div>Hecho con <span class="corazon">♥</span> en código abierto por <a href="https://github.com/kuromi04" target="_blank" style="color:var(--hueso);">@kuromi04</a> · Licencia MIT</div>
+            <div class="pie-links">
+                <a href="dashboard.html">Red en vivo</a>
+                <a href="how-it-works.html">Cómo funciona</a>
+                <a href="https://github.com/kuromi04/HiveBear/blob/main/docs/KARMA_SPEC.md" target="_blank">Karma Spec</a>
+                <a href="https://github.com/kuromi04/TermuxHiveBear" target="_blank">TermuxHiveBear</a>
+            </div>
         </div>
     </div>
 </footer>
 
+<script>
+(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* 1. Mobile Navigation Toggle */
+    const btnMenu = document.getElementById('abrirMenu');
+    const menuMovil = document.getElementById('menuMovil');
+    const closeMenu = () => {
+        menuMovil.classList.remove('visible');
+        btnMenu.classList.remove('abierto');
+        btnMenu.setAttribute('aria-expanded', 'false');
+    };
+    btnMenu?.addEventListener('click', () => {
+        const open = btnMenu.classList.toggle('abierto');
+        menuMovil.classList.toggle('visible', open);
+        btnMenu.setAttribute('aria-expanded', String(open));
+    });
+    menuMovil?.addEventListener('click', (e) => {
+        if (e.target.closest('a')) closeMenu();
+    });
+
+    /* 2. Copy CLI Command */
+    const copyBtn = document.getElementById('copyBtn');
+    copyBtn?.addEventListener('click', async () => {
+        const txt = document.getElementById('cmdInstall')?.textContent || '';
+        try {
+            await navigator.clipboard.writeText(txt);
+            copyBtn.textContent = '¡Copiado!';
+            setTimeout(() => { copyBtn.textContent = 'Copiar comando'; }, 1800);
+        } catch { /* ignore */ }
+    });
+
+    /* 3. Viewport Reveal Animations ([data-revelar]) + Counter ([data-contar]) + Curtain Footer */
+    const revObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (entry.isIntersecting) {
+                const el = entry.target;
+                const delay = Number(el.getAttribute('data-revelar') || 0);
+                el.style.transitionDelay = `${delay}s`;
+                el.classList.add('revelado');
+                revObserver.unobserve(el);
+            }
+        }
+    }, { rootMargin: '0px 0px -8% 0px' });
+    document.querySelectorAll('[data-revelar]').forEach((el) => revObserver.observe(el));
+
+    const countObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const el = entry.target;
+            countObserver.unobserve(el);
+            const target = Number(el.getAttribute('data-contar') || 100);
+            if (reduced) { el.textContent = String(target); continue; }
+            const start = performance.now();
+            const dur = 1500;
+            const step = (now) => {
+                const p = Math.min(1, (now - start) / dur);
+                const eased = 1 - Math.pow(1 - p, 4);
+                el.textContent = String(Math.round(target * eased));
+                if (p < 1) requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+        }
+    }, { rootMargin: '-20% 0px -20% 0px' });
+    document.querySelectorAll('[data-contar]').forEach((el) => countObserver.observe(el));
+
+    const pie = document.getElementById('pie');
+    if (pie) {
+        const pieObs = new IntersectionObserver((entries) => {
+            for (const e of entries) {
+                if (e.isIntersecting) pie.classList.add('vivo');
+            }
+        }, { threshold: 0.18 });
+        pieObs.observe(pie);
+    }
+
+    /* 4. Chapter Progress Bar & Scrollytelling Text Choreography */
+    const capNombre = document.getElementById('capituloNombre');
+    const capBarra = document.getElementById('capituloBarra');
+    const capitulos = [...document.querySelectorAll('[data-capitulo]')];
+    const escenas = [...document.querySelectorAll('#escenario [data-escena]')];
+    const escenarioEl = document.getElementById('escenario');
+    const canvas = document.getElementById('puntosLienzo');
+
+    let currentSceneIdx = 0;
+    let sceneBlend = 0;
+
+    function updateScrollState() {
+        const vh = window.innerHeight || 1;
+        const probe = vh * 0.45;
+
+        // Chapter bar
+        let activeCap = null;
+        for (const c of capitulos) {
+            if (c.getBoundingClientRect().top <= probe) activeCap = c;
+        }
+        if (activeCap && capNombre && capBarra) {
+            const r = activeCap.getBoundingClientRect();
+            const p = Math.min(1, Math.max(0, (probe - r.top) / Math.max(1, r.height)));
+            capNombre.textContent = activeCap.getAttribute('data-capitulo') || '';
+            capBarra.style.transform = `scaleX(${p.toFixed(3)})`;
+        }
+
+        // Dim particle canvas once past the scrollytelling stage
+        if (escenarioEl && canvas) {
+            const rect = escenarioEl.getBoundingClientRect();
+            const past = rect.bottom < vh * 0.55;
+            canvas.style.opacity = past ? '0.16' : '1';
+        }
+
+        // Scrollytelling text choreography + continuous morph progress across scenes
+        let floatScene = 0;
+        escenas.forEach((sec, idx) => {
+            const r = sec.getBoundingClientRect();
+            const total = r.height + vh;
+            const prog = Math.min(1, Math.max(0, (vh - r.top) / total));
+
+            if (r.top <= vh * 0.5) {
+                const local = Math.min(1, Math.max(0, (vh * 0.5 - r.top) / Math.max(1, r.height)));
+                floatScene = idx + local * 0.999;
+            }
+
+            if (reduced) return;
+            const head = sec.querySelector('.leyenda > div:first-child');
+            const body = sec.querySelector('.leyenda > div:last-child');
+            const isFirst = idx === 0;
+            const enc = sec.getAttribute('data-encuadre');
+            const dirX = enc === 'izq' ? -1 : (enc === 'der' ? 1 : 0);
+
+            let alpha = 1;
+            let shift = 0;
+            if (isFirst) {
+                if (prog > 0.58) {
+                    const k = Math.min(1, (prog - 0.58) / 0.16);
+                    alpha = 1 - k;
+                    shift = -36 * k;
+                }
+            } else if (prog < 0.34) {
+                const k = 1 - Math.min(1, prog / 0.34);
+                alpha = 1 - k;
+                shift = 42 * k;
+            } else if (prog > 0.64) {
+                const k = Math.min(1, (prog - 0.64) / 0.18);
+                alpha = 1 - k;
+                shift = -42 * k;
+            }
+
+            if (head) {
+                head.style.opacity = alpha.toFixed(3);
+                head.style.transform = dirX
+                    ? `translate3d(${(dirX * Math.abs(shift) * 0.7).toFixed(1)}px, 0, 0)`
+                    : `translate3d(0, ${(shift * 0.75).toFixed(1)}px, 0)`;
+            }
+            if (body) {
+                body.style.opacity = alpha.toFixed(3);
+                body.style.transform = dirX
+                    ? `translate3d(${(dirX * Math.abs(shift)).toFixed(1)}px, 0, 0)`
+                    : `translate3d(0, ${shift.toFixed(1)}px, 0)`;
+            }
+        });
+
+        const maxIdx = Math.max(0, escenas.length - 1);
+        const clamped = Math.min(maxIdx, Math.max(0, floatScene));
+        currentSceneIdx = Math.min(maxIdx, Math.floor(clamped));
+        sceneBlend = clamped - currentSceneIdx;
+    }
+
+    let scrollRaf = 0;
+    window.addEventListener('scroll', () => {
+        if (!scrollRaf) {
+            scrollRaf = requestAnimationFrame(() => {
+                scrollRaf = 0;
+                updateScrollState();
+            });
+        }
+    }, { passive: true });
+    window.addEventListener('resize', updateScrollState);
+
+    /* 5. Morphing 2D Particle Cloud Engine (Puntos.js inspired) */
+    const ctx = canvas.getContext('2d');
+    const N = window.innerWidth < 768 ? 780 : 1450;
+
+    function mulberry(seed) {
+        let t = seed >>> 0;
+        return () => {
+            t = (t + 0x6D2B79F5) >>> 0;
+            let r = Math.imul(t ^ (t >>> 15), 1 | t);
+            r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+            return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function builder(count, seed) {
+        const rnd = mulberry(seed);
+        const pts = new Float32Array(count * 2);
+        let idx = 0;
+        const jitter = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+        const put = (x, y) => {
+            if (idx >= count) return;
+            pts[idx * 2] = x;
+            pts[idx * 2 + 1] = y;
+            idx++;
+        };
+        return {
+            rnd,
+            n: (frac) => Math.round(count * frac),
+            disc(cx, cy, r, k) {
+                for (let i = 0; i < k; i++) {
+                    const a = rnd() * Math.PI * 2;
+                    const rad = r * (rnd() < 0.55 ? 0.8 + 0.2 * rnd() : Math.sqrt(rnd()));
+                    put(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+                }
+            },
+            ring(cx, cy, r, k, spread = 0.014) {
+                for (let i = 0; i < k; i++) {
+                    const a = rnd() * Math.PI * 2;
+                    const rad = r + jitter() * spread;
+                    put(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+                }
+            },
+            seg(x1, y1, x2, y2, k, spread = 0.007) {
+                for (let i = 0; i < k; i++) {
+                    const t = rnd();
+                    put(x1 + (x2 - x1) * t + jitter() * spread, y1 + (y2 - y1) * t + jitter() * spread);
+                }
+            },
+            rect(x, y, w, h, k, spread = 0.008) {
+                const per = 2 * (w + h);
+                for (let i = 0; i < k; i++) {
+                    let p = rnd() * per;
+                    if (p < w) put(x + p, y + jitter() * spread);
+                    else if ((p -= w) < h) put(x + w + jitter() * spread, y + p);
+                    else if ((p -= h) < w) put(x + w - p, y + h + jitter() * spread);
+                    else put(x + jitter() * spread, y + h - (p - w));
+                }
+            },
+            finish(extra = {}) {
+                while (idx < count) {
+                    put((rnd() * 2 - 1) * 1.55, (rnd() * 2 - 1) * 1.1);
+                }
+                for (let i = count - 1; i > 0; i--) {
+                    const j = Math.floor(rnd() * (i + 1));
+                    const tx = pts[i * 2], ty = pts[i * 2 + 1];
+                    pts[i * 2] = pts[j * 2]; pts[i * 2 + 1] = pts[j * 2 + 1];
+                    pts[j * 2] = tx; pts[j * 2 + 1] = ty;
+                }
+                return { pts, ...extra };
+            }
+        };
+    }
+
+    // Scene 0: Chat bubble ("chat")
+    function shapeChat() {
+        const b = builder(N, 11);
+        b.rect(-0.76, -0.48, 1.52, 0.88, b.n(0.42), 0.012);
+        b.rect(-0.68, -0.40, 1.36, 0.72, b.n(0.14), 0.007);
+        b.seg(-0.42, 0.40, -0.58, 0.70, b.n(0.05));
+        b.seg(-0.58, 0.70, -0.18, 0.40, b.n(0.05));
+        for (const x of [-0.32, 0, 0.32]) b.disc(x, -0.04, 0.095, b.n(0.08));
+        return b.finish({ offsetX: 0 });
+    }
+
+    // Scene 1: P2P Mesh Network ("red")
+    function shapeMesh() {
+        const b = builder(N, 23);
+        const nodes = [
+            [0, 0, 0.20], [-0.82, -0.42, 0.11], [0.76, -0.48, 0.10],
+            [0.96, 0.18, 0.12], [0.36, 0.70, 0.09], [-0.46, 0.68, 0.10],
+            [-1.02, 0.16, 0.08], [0.06, -0.84, 0.08]
+        ];
+        const edges = [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[1,6],[2,3],[3,4],[4,5],[5,6],[1,7],[2,7]];
+        nodes.forEach(([x, y, r], i) => b.disc(x, y, r, b.n(i === 0 ? 0.16 : 0.055)));
+        edges.forEach(([a, c]) => b.seg(nodes[a][0], nodes[a][1], nodes[c][0], nodes[c][1], b.n(0.024)));
+        return b.finish({ edges: edges.map(([a, c]) => [nodes[a][0], nodes[a][1], nodes[c][0], nodes[c][1]]), offsetX: 0 });
+    }
+
+    // Scene 2: Smartphone on right ("telefono")
+    function shapePhone() {
+        const b = builder(N, 37);
+        const cx = 0.48;
+        b.rect(cx - 0.34, -0.68, 0.68, 1.36, b.n(0.38), 0.009);
+        b.rect(cx - 0.29, -0.56, 0.58, 1.08, b.n(0.18), 0.006);
+        b.seg(cx - 0.10, -0.62, cx + 0.10, -0.62, b.n(0.03));
+        b.ring(cx, 0.59, 0.04, b.n(0.03), 0.004);
+        b.ring(cx, -0.04, 0.18, b.n(0.12), 0.008);
+        b.ring(cx, -0.04, 0.52, b.n(0.10), 0.012);
+        return b.finish({ offsetX: 0 });
+    }
+
+    // Scene 3: Agents Constellation on left ("constelacion")
+    function shapeAgents() {
+        const b = builder(N, 49);
+        const cx = -0.44;
+        const tags = ['Código', 'Sistemas', 'Voz', 'Análisis', 'Soporte', 'Karma'];
+        b.disc(cx, 0, 0.22, b.n(0.20));
+        b.ring(cx, 0, 0.33, b.n(0.08), 0.006);
+        const labels = [];
+        const edges = [];
+        tags.forEach((t, i) => {
+            const ang = -Math.PI / 2 + (i * Math.PI * 2) / tags.length;
+            const nx = cx + Math.cos(ang) * 0.78;
+            const ny = Math.sin(ang) * 0.68;
+            b.disc(nx, ny, 0.09, b.n(0.065));
+            b.seg(cx, 0, nx, ny, b.n(0.035), 0.005);
+            edges.push([cx, 0, nx, ny]);
+            labels.push({ x: cx + Math.cos(ang) * 0.98, y: Math.sin(ang) * 0.85, text: t });
+        });
+        return b.finish({ edges, labels, offsetX: 0 });
+    }
+
+    // Scene 4: Resilience Rings ("anillos")
+    function shapeRings() {
+        const b = builder(N, 61);
+        b.disc(0, 0, 0.16, b.n(0.16));
+        b.ring(0, 0, 0.36, b.n(0.20), 0.010);
+        b.ring(0, 0, 0.62, b.n(0.24), 0.012);
+        b.ring(0, 0, 0.90, b.n(0.24), 0.015);
+        return b.finish({ offsetX: 0 });
+    }
+
+    const shapes = [shapeChat(), shapeMesh(), shapePhone(), shapeAgents(), shapeRings()];
+
+    let cw = 0, ch = 0, scale = 1;
+    function resizeCanvas() {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        cw = window.innerWidth;
+        ch = window.innerHeight;
+        canvas.width = Math.floor(cw * dpr);
+        canvas.height = Math.floor(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        scale = Math.min(cw, ch) * 0.44;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    updateScrollState();
+
+    let mouseX = -9999, mouseY = -9999;
+    window.addEventListener('pointermove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+    }, { passive: true });
+
+    let smoothScene = 0;
+    let tick = 0;
+
+    function easeInOutCubic(x) {
+        return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+
+    function render() {
+        tick += 0.012;
+        const targetFloat = currentSceneIdx + sceneBlend;
+        smoothScene += (targetFloat - smoothScene) * 0.085;
+
+        const idxA = Math.max(0, Math.min(shapes.length - 1, Math.floor(smoothScene)));
+        const idxB = Math.min(shapes.length - 1, idxA + 1);
+        const mix = easeInOutCubic(Math.max(0, Math.min(1, smoothScene - idxA)));
+
+        const sA = shapes[idxA];
+        const sB = shapes[idxB];
+
+        ctx.clearRect(0, 0, cw, ch);
+        const cx = cw * 0.5;
+        const cy = ch * 0.52;
+
+        // Subtle connecting lines when a network/constellation scene is dominant
+        const activeShape = mix < 0.5 ? sA : sB;
+        const shapeStrength = mix < 0.5 ? (1 - mix * 2) : ((mix - 0.5) * 2);
+        if (activeShape.edges && shapeStrength > 0.15) {
+            ctx.strokeStyle = `rgba(245, 245, 242, ${(0.09 * shapeStrength).toFixed(3)})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (const [x1, y1, x2, y2] of activeShape.edges) {
+                ctx.moveTo(cx + x1 * scale, cy + y1 * scale);
+                ctx.lineTo(cx + x2 * scale, cy + y2 * scale);
+            }
+            ctx.stroke();
+        }
+
+        // Particles
+        const pA = sA.pts;
+        const pB = sB.pts;
+        ctx.fillStyle = 'rgba(245, 245, 242, 0.72)';
+
+        for (let i = 0; i < N; i++) {
+            const i2 = i * 2;
+            const nx = pA[i2] + (pB[i2] - pA[i2]) * mix;
+            const ny = pA[i2 + 1] + (pB[i2 + 1] - pA[i2 + 1]) * mix;
+
+            const driftX = Math.sin(tick + i * 0.37) * 2.2;
+            const driftY = Math.cos(tick * 0.9 + i * 0.53) * 2.2;
+
+            let px = cx + nx * scale + driftX;
+            let py = cy + ny * scale + driftY;
+
+            // Gentle cursor repulsion
+            const dx = px - mouseX;
+            const dy = py - mouseY;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < 8100 && d2 > 1) {
+                const d = Math.sqrt(d2);
+                const push = (1 - d / 90) * 18;
+                px += (dx / d) * push;
+                py += (dy / d) * push;
+            }
+
+            const sz = (i % 7 === 0) ? 2.1 : 1.35;
+            ctx.fillRect(px, py, sz, sz);
+        }
+
+        // Floating labels for Agents Constellation scene
+        if (activeShape.labels && shapeStrength > 0.25 && cw >= 900) {
+            ctx.font = '500 11px "Geist Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = `rgba(245, 245, 242, ${(0.78 * shapeStrength).toFixed(3)})`;
+            for (const lb of activeShape.labels) {
+                ctx.fillText(lb.text.toUpperCase(), cx + lb.x * scale, cy + lb.y * scale);
+            }
+        }
+
+        if (!reduced) requestAnimationFrame(render);
+    }
+
+    render();
+})();
+</script>
 </body>
 </html>
