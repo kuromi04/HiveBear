@@ -1051,10 +1051,11 @@ async fn walkie_endpoint(
     messages.push(hivebear_inference::ChatMessage::user_text(&req.text));
 
     let requested_model = req.model.as_deref().unwrap_or("default");
-    let (handle, resolved_model) = match state.resolve_model(requested_model).await {
-        Ok(pair) => pair,
+    let handle = match state.resolve_model(requested_model).await {
+        Ok(h) => h,
         Err(e) => return error_response(&e),
     };
+    let resolved_model = handle.model_path.display().to_string();
 
     let gen_req = GenerateRequest {
         messages,
@@ -1067,11 +1068,18 @@ async fn walkie_endpoint(
         ..Default::default()
     };
 
-    match state.orchestrator.generate(&handle, &gen_req).await {
-        Ok(resp) => {
-            let reply_tts = sanitize_for_tts(&resp.text);
+    match state.orchestrator.stream(&handle, &gen_req) {
+        Ok(mut stream) => {
+            use futures::StreamExt;
+            let mut full_text = String::new();
+            while let Some(item) = stream.next().await {
+                if let Ok(tok) = item {
+                    full_text.push_str(&tok.text);
+                }
+            }
+            let reply_tts = sanitize_for_tts(&full_text);
             let mut buf = WalkieSentenceBuffer::default();
-            let mut sentences = buf.push(&resp.text);
+            let mut sentences = buf.push(&full_text);
             if let Some(last) = buf.flush() {
                 sentences.push(last);
             }
@@ -1081,7 +1089,7 @@ async fn walkie_endpoint(
             });
             session.turns.push(WalkieTurn {
                 role: "assistant".into(),
-                content: resp.text,
+                content: full_text,
             });
             session.save(&paths.data_dir);
 

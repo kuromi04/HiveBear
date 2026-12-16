@@ -270,7 +270,7 @@ pub async fn stream_chat(
                             Ok(out) => out,
                             Err(err) => format!("MCP tool error: {err}"),
                         };
-                        working_messages.push(ChatMessage::Assistant(full_text.clone()));
+                        working_messages.push(ChatMessage::assistant(full_text.clone()));
                         working_messages.push(ChatMessage::ToolResult {
                             tool_call_id: tc.call_id,
                             content: tool_out,
