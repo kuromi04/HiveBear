@@ -3,11 +3,13 @@ pub mod benchmark;
 pub mod config;
 pub mod contribution;
 pub mod fingerprint;
+pub mod mcp;
 pub mod profiler;
 pub mod recommender;
 #[cfg(all(not(target_arch = "wasm32"), feature = "keychain"))]
 pub mod secrets;
 pub mod types;
+pub mod walkie;
 
 // Re-export key types for convenience
 #[cfg(not(target_arch = "wasm32"))]

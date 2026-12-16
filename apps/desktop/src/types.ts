@@ -185,6 +185,37 @@ export interface AgentProfile {
   pricing_mode?: "free" | "karma" | "paid" | string;
   price_karma?: number;
   price_usd?: number;
+  author_node_id?: string | null;
+  preferred_model?: string | null;
+  is_owner?: boolean;
+  is_builtin?: boolean;
+}
+
+export interface AuthorizedAgentTurn {
+  charged_karma: number;
+  system_prompt: string;
+  temperature: number;
+  mcp_tools: string[];
+  preferred_model: string | null;
+}
+
+export type McpTransport =
+  | { type: "http_post"; url: string; headers?: Record<string, string> }
+  | { type: "stdio"; command: string; args?: string[] };
+
+export interface McpServerConfig {
+  id: string;
+  name: string;
+  transport: McpTransport;
+  enabled: boolean;
+}
+
+export interface McpToolInfo {
+  server_id: string;
+  server_name: string;
+  name: string;
+  description: string;
+  input_schema: unknown;
 }
 
 export interface ModelInfo {

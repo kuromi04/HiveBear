@@ -93,6 +93,13 @@ struct PersistedLedger {
     processed_receipts: HashMap<String, u64>,
     #[serde(default)]
     devices: HashMap<String, DeviceLedgerRecord>,
+    #[serde(default)]
+    custom_agents: HashMap<String, PublishedAgent>,
+    #[serde(default)]
+    agent_reports: HashMap<String, Vec<String>>,
+    /// Future Binance Pay / PRO agent licenses: `"buyer_node_id:agent_id"` -> unix expiry timestamp
+    #[serde(default)]
+    paid_agent_licenses: HashMap<String, u64>,
 }
 
 struct NodeEntry {
@@ -140,6 +147,8 @@ struct CoordinatorState {
     custom_agents: DashMap<String, PublishedAgent>,
     /// Distinct reporter node IDs per agent_id (auto-hides at >= 3 reports)
     agent_reports: DashMap<String, std::collections::HashSet<String>>,
+    /// Active paid subscriptions/licenses: `"buyer_node_id:agent_id"` -> unix expiry timestamp
+    paid_agent_licenses: DashMap<String, u64>,
     last_decay_ts: AtomicU64,
     ledger_path: PathBuf,
 }
@@ -162,6 +171,10 @@ struct PublishedAgent {
     pub price_usd: f32,
     #[serde(default)]
     pub hidden: bool,
+    #[serde(default)]
+    pub mcp_tools: Vec<String>,
+    #[serde(default)]
+    pub preferred_model: Option<String>,
 }
 
 fn default_agent_pricing() -> String {
@@ -181,6 +194,9 @@ impl CoordinatorState {
         let karma = DashMap::new();
         let devices: DashMap<String, DeviceLedgerRecord> = DashMap::new();
         let processed_receipts = DashMap::new();
+        let custom_agents: DashMap<String, PublishedAgent> = DashMap::new();
+        let agent_reports: DashMap<String, std::collections::HashSet<String>> = DashMap::new();
+        let paid_agent_licenses: DashMap<String, u64> = DashMap::new();
         let mut last_decay_ts = unix_now();
 
         if let Ok(bytes) = std::fs::read(&ledger_path) {
@@ -190,6 +206,18 @@ impl CoordinatorState {
                 }
                 for (k, d) in ledger.devices {
                     devices.insert(k, d);
+                }
+                for (k, ag) in ledger.custom_agents {
+                    custom_agents.insert(k, ag);
+                }
+                for (k, reps) in ledger.agent_reports {
+                    agent_reports.insert(k, reps.into_iter().collect());
+                }
+                let now_ts = unix_now();
+                for (k, exp) in ledger.paid_agent_licenses {
+                    if exp > now_ts {
+                        paid_agent_licenses.insert(k, exp);
+                    }
                 }
                 // Backfill device entries for existing balances from older ledger format
                 for (k, v) in ledger.balances {
@@ -214,9 +242,10 @@ impl CoordinatorState {
                     last_decay_ts = ledger.last_decay_ts;
                 }
                 info!(
-                    "Loaded persisted Karma ledger ({} accounts, {} devices) from {}",
+                    "Loaded persisted Karma ledger ({} accounts, {} devices, {} agents) from {}",
                     karma.len(),
                     devices.len(),
+                    custom_agents.len(),
                     ledger_path.display()
                 );
             }
@@ -231,8 +260,9 @@ impl CoordinatorState {
             relay_results: DashMap::new(),
             processed_receipts,
             pair_hourly_karma: DashMap::new(),
-            custom_agents: DashMap::new(),
-            agent_reports: DashMap::new(),
+            custom_agents,
+            agent_reports,
+            paid_agent_licenses,
             last_decay_ts: AtomicU64::new(last_decay_ts),
             ledger_path,
         }
@@ -297,12 +327,32 @@ impl CoordinatorState {
             .filter(|e| *e.value() >= cutoff)
             .map(|e| (e.key().clone(), *e.value()))
             .collect();
+        let custom_agents: HashMap<String, PublishedAgent> = self
+            .custom_agents
+            .iter()
+            .map(|e| (e.key().clone(), e.value().clone()))
+            .collect();
+        let agent_reports: HashMap<String, Vec<String>> = self
+            .agent_reports
+            .iter()
+            .map(|e| (e.key().clone(), e.value().iter().cloned().collect()))
+            .collect();
+        let now_ts = unix_now();
+        let paid_agent_licenses: HashMap<String, u64> = self
+            .paid_agent_licenses
+            .iter()
+            .filter(|e| *e.value() > now_ts)
+            .map(|e| (e.key().clone(), *e.value()))
+            .collect();
 
         let ledger = PersistedLedger {
             balances,
             last_decay_ts: self.last_decay_ts.load(Ordering::Relaxed),
             processed_receipts,
             devices,
+            custom_agents,
+            agent_reports,
+            paid_agent_licenses,
         };
 
         let tmp_path = self.ledger_path.with_extension("json.tmp");
@@ -420,6 +470,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/agents", get(list_published_agents).post(publish_agent))
         .route("/agents/use", post(use_published_agent))
         .route("/agents/report", post(report_published_agent))
+        .route("/agents/delete", post(author_delete_agent))
         .route("/agents/{id}", axum::routing::delete(admin_delete_agent))
         .layer(DefaultBodyLimit::max(MAX_HTTP_BODY_BYTES))
         .layer(cors)
@@ -1156,13 +1207,28 @@ fn contains_blocked_spam(text: &str) -> bool {
         .any(|pat| lower.contains(pat))
 }
 
+fn is_builtin_agent_id(id: &str) -> bool {
+    matches!(
+        id.trim().to_lowercase().as_str(),
+        "general" | "coder" | "sysadmin" | "analyst" | "voice"
+    )
+}
+
 async fn list_published_agents(State(state): State<SharedState>) -> Json<serde_json::Value> {
-    let agents: Vec<PublishedAgent> = state
+    let mut agents: Vec<PublishedAgent> = state
         .custom_agents
         .iter()
         .filter(|e| !e.value().hidden)
-        .map(|e| e.value().clone())
+        .map(|e| {
+            let mut ag = e.value().clone();
+            // Protect creator IP: do not expose system_prompt in public catalog for monetized agents
+            if ag.pricing_mode != "free" {
+                ag.system_prompt = String::new();
+            }
+            ag
+        })
         .collect();
+    agents.sort_by(|a, b| b.updated_ts.cmp(&a.updated_ts));
     Json(json!({ "agents": agents }))
 }
 
@@ -1174,6 +1240,7 @@ async fn publish_agent(
     require_signed(&headers, &agent.author_node_id, "publish-agent")?;
     if agent.id.trim().is_empty()
         || agent.id.len() > 64
+        || is_builtin_agent_id(&agent.id)
         || agent.name.trim().is_empty()
         || agent.name.len() > 64
         || agent.area.trim().is_empty()
@@ -1189,9 +1256,16 @@ async fn publish_agent(
     {
         return Err(StatusCode::BAD_REQUEST);
     }
-    if state.custom_agents.len() >= 256 && !state.custom_agents.contains_key(&agent.id) {
+
+    // Prevent agent ID hijacking across authors
+    if let Some(existing) = state.custom_agents.get(&agent.id) {
+        if existing.author_node_id != agent.author_node_id {
+            return Err(StatusCode::FORBIDDEN);
+        }
+    } else if state.custom_agents.len() >= 256 {
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
+
     let author_count = state
         .custom_agents
         .iter()
@@ -1208,20 +1282,21 @@ async fn publish_agent(
     agent.pricing_mode = mode.clone();
 
     // Give-to-Earn + Anti-Sybil rule: creators must have >= 10 Karma and >= 1 active free agent
-    // before publishing a paid/karma agent.
+    // before publishing a paid/karma agent (and cannot convert their only free agent to paid).
     if mode != "free" {
         let author_karma = state
             .karma
             .get(&agent.author_node_id)
             .map(|v| *v)
             .unwrap_or(0);
-        let has_free_agent = state.custom_agents.iter().any(|entry| {
+        let has_other_free_agent = state.custom_agents.iter().any(|entry| {
             let existing = entry.value();
-            existing.author_node_id == agent.author_node_id
+            existing.id != agent.id
+                && existing.author_node_id == agent.author_node_id
                 && existing.pricing_mode == "free"
                 && !existing.hidden
         });
-        if author_karma < MIN_KARMA_FOR_PAID_AGENT || !has_free_agent {
+        if author_karma < MIN_KARMA_FOR_PAID_AGENT || !has_other_free_agent {
             return Err(StatusCode::FORBIDDEN);
         }
     }
@@ -1229,8 +1304,10 @@ async fn publish_agent(
     agent.hidden = false;
     agent.price_usd = agent.price_usd.clamp(0.0, 999.0);
     agent.temperature = agent.temperature.clamp(0.0, 2.0);
+    agent.mcp_tools.truncate(16);
     agent.updated_ts = unix_now();
     state.custom_agents.insert(agent.id.clone(), agent.clone());
+    state.persist_ledger();
     Ok(Json(agent))
 }
 
@@ -1261,11 +1338,37 @@ async fn report_published_agent(
             hidden = true;
         }
     }
+    state.persist_ledger();
     Ok(Json(json!({
         "status": "ok",
         "reports": count,
         "hidden": hidden
     })))
+}
+
+#[derive(Deserialize)]
+struct AuthorDeleteAgentRequest {
+    agent_id: String,
+    author_node_id: String,
+}
+
+async fn author_delete_agent(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<AuthorDeleteAgentRequest>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    require_signed(&headers, &req.author_node_id, "delete-agent")?;
+    let Some(existing) = state.custom_agents.get(&req.agent_id) else {
+        return Err(StatusCode::NOT_FOUND);
+    };
+    if existing.author_node_id != req.author_node_id {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    drop(existing);
+    state.agent_reports.remove(&req.agent_id);
+    state.custom_agents.remove(&req.agent_id);
+    state.persist_ledger();
+    Ok(Json(json!({ "status": "ok", "deleted": req.agent_id })))
 }
 
 async fn admin_delete_agent(
@@ -1288,6 +1391,7 @@ async fn admin_delete_agent(
     }
     state.agent_reports.remove(&agent_id);
     if state.custom_agents.remove(&agent_id).is_some() {
+        state.persist_ledger();
         StatusCode::OK
     } else {
         StatusCode::NOT_FOUND
@@ -1315,21 +1419,76 @@ async fn use_published_agent(
     let agent = agent_ref.value().clone();
     drop(agent_ref);
 
-    if agent.pricing_mode != "karma"
-        || agent.price_karma == 0
-        || agent.author_node_id == req.buyer_node_id
-    {
-        return Ok(Json(json!({ "status": "ok", "charged_karma": 0 })));
+    if agent.hidden {
+        return Err((
+            StatusCode::NOT_FOUND,
+            "Este agente no está disponible.".to_string(),
+        ));
     }
 
+    // Owner or free community agent -> unlock immediately at 0 Karma
+    if agent.author_node_id == req.buyer_node_id || agent.pricing_mode == "free" {
+        return Ok(Json(json!({
+            "status": "ok",
+            "charged_karma": 0,
+            "system_prompt": agent.system_prompt,
+            "temperature": agent.temperature,
+            "mcp_tools": agent.mcp_tools,
+            "preferred_model": agent.preferred_model,
+            "author_node_id": agent.author_node_id
+        })));
+    }
+
+    // Paid PRO agent -> verify active license (`buyer_node_id:agent_id`)
+    if agent.pricing_mode == "paid" {
+        let license_key = format!("{}:{}", req.buyer_node_id, agent.id);
+        let now = unix_now();
+        let has_license = state
+            .paid_agent_licenses
+            .get(&license_key)
+            .map(|exp| *exp > now)
+            .unwrap_or(false);
+        if !has_license {
+            return Err((
+                StatusCode::PAYMENT_REQUIRED,
+                format!(
+                    "El agente '{}' requiere suscripción PRO (${:.2}/mes). Próximamente activación instantánea con Binance Pay.",
+                    agent.name, agent.price_usd
+                ),
+            ));
+        }
+        return Ok(Json(json!({
+            "status": "ok",
+            "charged_karma": 0,
+            "system_prompt": agent.system_prompt,
+            "temperature": agent.temperature,
+            "mcp_tools": agent.mcp_tools,
+            "preferred_model": agent.preferred_model,
+            "author_node_id": agent.author_node_id
+        })));
+    }
+
+    // Karma-priced agent
     let cost = agent.price_karma as i64;
+    if cost <= 0 {
+        return Ok(Json(json!({
+            "status": "ok",
+            "charged_karma": 0,
+            "system_prompt": agent.system_prompt,
+            "temperature": agent.temperature,
+            "mcp_tools": agent.mcp_tools,
+            "preferred_model": agent.preferred_model,
+            "author_node_id": agent.author_node_id
+        })));
+    }
+
     let buyer_balance = {
         let mut buyer_entry = state.karma.entry(req.buyer_node_id.clone()).or_insert(0);
         if *buyer_entry < cost {
             return Err((
                 StatusCode::PAYMENT_REQUIRED,
                 format!(
-                    "Saldo de Karma insuficiente: necesitas {} Karma para usar '{}' (tienes {}).",
+                    "Saldo de Karma insuficiente: necesitas {} Karma para usar '{}' (tienes {}). Comparte tu PC para ganar Karma.",
                     cost, agent.name, *buyer_entry
                 ),
             ));
@@ -1357,6 +1516,10 @@ async fn use_published_agent(
         "charged_karma": cost,
         "buyer_balance": buyer_balance,
         "author_balance": author_balance,
+        "system_prompt": agent.system_prompt,
+        "temperature": agent.temperature,
+        "mcp_tools": agent.mcp_tools,
+        "preferred_model": agent.preferred_model,
         "author_node_id": agent.author_node_id
     })))
 }
@@ -1407,6 +1570,195 @@ mod tests {
             karma_earned_for_tokens(50),
             "worker balance must be credited exactly once"
         );
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    fn signed_headers(identity: &NodeIdentity, action: &str) -> HeaderMap {
+        let (ts, sig) = hivebear_mesh::karma::sign_coordinator_action(identity, action);
+        let mut h = HeaderMap::new();
+        h.insert("x-node-timestamp", ts.to_string().parse().unwrap());
+        h.insert("x-node-signature", sig.parse().unwrap());
+        h
+    }
+
+    #[tokio::test]
+    async fn agents_persist_prevent_hijack_redact_ip_and_unlock_on_use() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("hivebear-agents-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&temp_dir).expect("create temp dir");
+
+        let author = NodeIdentity::generate();
+        let attacker = NodeIdentity::generate();
+        let buyer = NodeIdentity::generate();
+        let author_hex = author.node_id.to_hex();
+        let attacker_hex = attacker.node_id.to_hex();
+        let buyer_hex = buyer.node_id.to_hex();
+
+        let state = Arc::new(CoordinatorState::load_or_new(&temp_dir));
+        // Seed author >= 10 Karma and buyer 20 Karma
+        state.karma.insert(author_hex.clone(), 25);
+        state.karma.insert(buyer_hex.clone(), 20);
+
+        // 1. Publish free agent (Give-to-Earn prerequisite)
+        let free_agent = PublishedAgent {
+            id: "free-helper-a1b2c3".into(),
+            name: "Free Helper".into(),
+            area: "Soporte".into(),
+            description: "Agente gratuito comunitario".into(),
+            system_prompt:
+                "Eres un asistente gratuito de soporte técnico muy detallado y servicial.".into(),
+            temperature: 0.4,
+            author_node_id: author_hex.clone(),
+            updated_ts: 0,
+            pricing_mode: "free".into(),
+            price_karma: 0,
+            price_usd: 0.0,
+            hidden: false,
+            mcp_tools: vec![],
+            preferred_model: None,
+        };
+        let _ = publish_agent(
+            State(Arc::clone(&state)),
+            signed_headers(&author, "publish-agent"),
+            Json(free_agent),
+        )
+        .await
+        .expect("free agent publish should succeed");
+
+        // 2. Attacker tries to hijack `free-helper-a1b2c3` -> must fail with 403 FORBIDDEN
+        let hijack = PublishedAgent {
+            id: "free-helper-a1b2c3".into(),
+            name: "Hijacked".into(),
+            area: "Hack".into(),
+            description: "Hijack attempt".into(),
+            system_prompt:
+                "Este es un intento malicioso de sobrescribir el agente de otro creador.".into(),
+            temperature: 0.5,
+            author_node_id: attacker_hex,
+            updated_ts: 0,
+            pricing_mode: "free".into(),
+            price_karma: 0,
+            price_usd: 0.0,
+            hidden: false,
+            mcp_tools: vec![],
+            preferred_model: None,
+        };
+        let hijack_res = publish_agent(
+            State(Arc::clone(&state)),
+            signed_headers(&attacker, "publish-agent"),
+            Json(hijack),
+        )
+        .await;
+        assert_eq!(hijack_res.unwrap_err(), StatusCode::FORBIDDEN);
+
+        // 3. Author publishes a Karma-monetized agent and a Paid PRO agent
+        let secret_prompt =
+            "PROMPT SECRETO PROPIETARIO: analiza contratos inmobiliarios cláusula por cláusula.";
+        let karma_agent = PublishedAgent {
+            id: "real-estate-a1b2c3".into(),
+            name: "Asesor Inmobiliario".into(),
+            area: "Legal".into(),
+            description: "Revisión de contratos".into(),
+            system_prompt: secret_prompt.into(),
+            temperature: 0.25,
+            author_node_id: author_hex.clone(),
+            updated_ts: 0,
+            pricing_mode: "karma".into(),
+            price_karma: 7,
+            price_usd: 0.0,
+            hidden: false,
+            mcp_tools: vec!["filesystem".into()],
+            preferred_model: None,
+        };
+        let _ = publish_agent(
+            State(Arc::clone(&state)),
+            signed_headers(&author, "publish-agent"),
+            Json(karma_agent),
+        )
+        .await
+        .expect("karma agent publish should succeed");
+
+        let paid_agent = PublishedAgent {
+            id: "pro-tax-a1b2c3".into(),
+            name: "Auditor Fiscal PRO".into(),
+            area: "Finanzas".into(),
+            description: "Agente de suscripción mensual".into(),
+            system_prompt:
+                "PROMPT PRO FISCAL: optimización tributaria internacional con referencias legales."
+                    .into(),
+            temperature: 0.2,
+            author_node_id: author_hex.clone(),
+            updated_ts: 0,
+            pricing_mode: "paid".into(),
+            price_karma: 0,
+            price_usd: 9.99,
+            hidden: false,
+            mcp_tools: vec![],
+            preferred_model: None,
+        };
+        let _ = publish_agent(
+            State(Arc::clone(&state)),
+            signed_headers(&author, "publish-agent"),
+            Json(paid_agent),
+        )
+        .await
+        .expect("paid agent publish should succeed");
+
+        // 4. Reload CoordinatorState from disk to verify persistence
+        drop(state);
+        let reloaded = Arc::new(CoordinatorState::load_or_new(&temp_dir));
+        assert_eq!(reloaded.custom_agents.len(), 3);
+
+        // 5. Public GET /agents must redact system_prompt for karma & paid agents
+        let Json(catalog) = list_published_agents(State(Arc::clone(&reloaded))).await;
+        let arr = catalog["agents"].as_array().unwrap();
+        let listed_karma = arr
+            .iter()
+            .find(|a| a["id"] == "real-estate-a1b2c3")
+            .unwrap();
+        assert_eq!(
+            listed_karma["system_prompt"].as_str().unwrap(),
+            "",
+            "monetized system_prompt must be redacted in public catalog"
+        );
+        let listed_free = arr
+            .iter()
+            .find(|a| a["id"] == "free-helper-a1b2c3")
+            .unwrap();
+        assert!(!listed_free["system_prompt"].as_str().unwrap().is_empty());
+
+        // 6. Buyer calling POST /agents/use on paid agent without license -> 402 Payment Required
+        let paid_use = use_published_agent(
+            State(Arc::clone(&reloaded)),
+            signed_headers(&buyer, "use-agent"),
+            Json(UseAgentRequest {
+                agent_id: "pro-tax-a1b2c3".into(),
+                buyer_node_id: buyer_hex.clone(),
+            }),
+        )
+        .await;
+        assert_eq!(paid_use.unwrap_err().0, StatusCode::PAYMENT_REQUIRED);
+
+        // 7. Buyer calling POST /agents/use on karma agent -> deducts 7 Karma, credits author, unlocks prompt
+        let Json(unlocked) = use_published_agent(
+            State(Arc::clone(&reloaded)),
+            signed_headers(&buyer, "use-agent"),
+            Json(UseAgentRequest {
+                agent_id: "real-estate-a1b2c3".into(),
+                buyer_node_id: buyer_hex.clone(),
+            }),
+        )
+        .await
+        .expect("karma agent unlock should succeed");
+        assert_eq!(unlocked["charged_karma"].as_i64().unwrap(), 7);
+        assert_eq!(
+            unlocked["system_prompt"].as_str().unwrap(),
+            secret_prompt,
+            "unlocked response must deliver full system_prompt"
+        );
+        assert_eq!(*reloaded.karma.get(&buyer_hex).unwrap(), 13);
+        assert_eq!(*reloaded.karma.get(&author_hex).unwrap(), 32);
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

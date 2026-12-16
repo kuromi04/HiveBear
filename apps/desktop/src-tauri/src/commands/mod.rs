@@ -5,6 +5,7 @@ pub mod chat;
 pub mod config;
 pub mod device;
 pub mod inference;
+pub mod mcp;
 pub mod mesh;
 pub mod profile;
 pub mod registry;

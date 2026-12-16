@@ -1,8 +1,8 @@
 import { invoke as rawInvoke } from "@tauri-apps/api/core";
 import { notify } from "../components/Toast";
 import type {
-  AgentProfile, BenchmarkResult, ChatMessage, Config, Conversation, HardwareProfile, InstalledInfo,
-  LoadedModel, MeshConfig, MeshStatus, ModelInfo, ModelMetadata, ModelRecommendation,
+  AgentProfile, AuthorizedAgentTurn, BenchmarkResult, ChatMessage, Config, Conversation, HardwareProfile, InstalledInfo,
+  LoadedModel, McpServerConfig, McpToolInfo, MeshConfig, MeshStatus, ModelInfo, ModelMetadata, ModelRecommendation,
   PersistedMessage, SearchResult, StorageReport,
 } from "../types";
 
@@ -169,6 +169,7 @@ export function listAgents(): Promise<AgentProfile[]> {
 }
 
 export function createAndPublishAgent(params: {
+  id?: string;
   name: string;
   area: string;
   description: string;
@@ -178,8 +179,11 @@ export function createAndPublishAgent(params: {
   pricingMode?: "free" | "karma" | "paid";
   priceKarma?: number;
   priceUsd?: number;
+  mcpTools?: string[];
+  preferredModel?: string;
 }): Promise<AgentProfile> {
   return invoke("create_and_publish_agent", {
+    id: params.id,
     name: params.name,
     area: params.area,
     description: params.description,
@@ -189,11 +193,45 @@ export function createAndPublishAgent(params: {
     pricingMode: params.pricingMode,
     priceKarma: params.priceKarma,
     priceUsd: params.priceUsd,
+    mcpTools: params.mcpTools,
+    preferredModel: params.preferredModel,
   });
+}
+
+export function authorizeAgentUse(agentId: string): Promise<AuthorizedAgentTurn> {
+  return invoke("authorize_agent_use", { agentId });
 }
 
 export function chargeAgentKarma(agentId: string): Promise<number> {
   return invoke("charge_agent_karma", { agentId });
+}
+
+export function reportAgent(agentId: string): Promise<number> {
+  return invoke("report_agent", { agentId });
+}
+
+export function deleteMyAgent(agentId: string): Promise<void> {
+  return invoke("delete_my_agent", { agentId });
+}
+
+export function listMcpServers(): Promise<McpServerConfig[]> {
+  return invoke("list_mcp_servers", undefined, { silent: true });
+}
+
+export function saveMcpServer(server: McpServerConfig): Promise<McpServerConfig[]> {
+  return invoke("save_mcp_server", { server });
+}
+
+export function removeMcpServer(serverId: string): Promise<McpServerConfig[]> {
+  return invoke("remove_mcp_server", { serverId });
+}
+
+export function testMcpServer(serverId: string): Promise<McpToolInfo[]> {
+  return invoke("test_mcp_server", { serverId });
+}
+
+export function connectCloudModel(modelSpec: string, apiKey?: string): Promise<LoadedModel> {
+  return invoke("connect_cloud_model", { modelSpec, apiKey });
 }
 
 // ── Benchmark ──────────────────────────────────────────────────────

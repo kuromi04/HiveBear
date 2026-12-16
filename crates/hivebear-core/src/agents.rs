@@ -14,6 +14,7 @@ pub struct AgentProfile {
     pub description: String,
     pub system_prompt: String,
     pub temperature: f32,
+    #[serde(default)]
     pub mcp_tools: Vec<String>,
     #[serde(default = "default_pricing_mode")]
     pub pricing_mode: String,
@@ -21,6 +22,14 @@ pub struct AgentProfile {
     pub price_karma: u64,
     #[serde(default)]
     pub price_usd: f32,
+    #[serde(default)]
+    pub author_node_id: Option<String>,
+    #[serde(default)]
+    pub preferred_model: Option<String>,
+    #[serde(default)]
+    pub is_owner: bool,
+    #[serde(default)]
+    pub is_builtin: bool,
 }
 
 fn default_pricing_mode() -> String {
@@ -41,6 +50,10 @@ pub fn builtin_agents() -> Vec<AgentProfile> {
             pricing_mode: "free".into(),
             price_karma: 0,
             price_usd: 0.0,
+            author_node_id: None,
+            preferred_model: None,
+            is_owner: false,
+            is_builtin: true,
         },
         AgentProfile {
             id: "coder".into(),
@@ -53,6 +66,10 @@ pub fn builtin_agents() -> Vec<AgentProfile> {
             pricing_mode: "free".into(),
             price_karma: 0,
             price_usd: 0.0,
+            author_node_id: None,
+            preferred_model: None,
+            is_owner: false,
+            is_builtin: true,
         },
         AgentProfile {
             id: "sysadmin".into(),
@@ -65,6 +82,10 @@ pub fn builtin_agents() -> Vec<AgentProfile> {
             pricing_mode: "free".into(),
             price_karma: 0,
             price_usd: 0.0,
+            author_node_id: None,
+            preferred_model: None,
+            is_owner: false,
+            is_builtin: true,
         },
         AgentProfile {
             id: "analyst".into(),
@@ -77,6 +98,10 @@ pub fn builtin_agents() -> Vec<AgentProfile> {
             pricing_mode: "free".into(),
             price_karma: 0,
             price_usd: 0.0,
+            author_node_id: None,
+            preferred_model: None,
+            is_owner: false,
+            is_builtin: true,
         },
         AgentProfile {
             id: "voice".into(),
@@ -89,6 +114,10 @@ pub fn builtin_agents() -> Vec<AgentProfile> {
             pricing_mode: "free".into(),
             price_karma: 0,
             price_usd: 0.0,
+            author_node_id: None,
+            preferred_model: None,
+            is_owner: false,
+            is_builtin: true,
         },
     ]
 }

@@ -8,9 +8,9 @@ import ChatInput from "../components/ChatInput";
 import ConversationDrawer from "../components/ConversationDrawer";
 import { DEFAULT_CHAT_PARAMS, type ChatParams } from "../components/ChatParamsPanel";
 import type { DisplayMessage } from "../hooks/useInference";
-import { PanelLeft, Plus, Loader, Sparkles, Globe, RefreshCw } from "lucide-react";
-import { chargeAgentKarma, connectMeshPeer, createAndPublishAgent, discoverMeshPeers, listAgents, type DiscoveredMeshPeer } from "../lib/invoke";
-import type { AgentProfile } from "../types";
+import { PanelLeft, Plus, Loader, Sparkles, Globe, RefreshCw, Flag, Trash2, Plug } from "lucide-react";
+import { authorizeAgentUse, connectCloudModel, connectMeshPeer, createAndPublishAgent, deleteMyAgent, discoverMeshPeers, listAgents, listMcpServers, removeMcpServer, reportAgent, saveMcpServer, testMcpServer, type DiscoveredMeshPeer } from "../lib/invoke";
+import type { AgentProfile, McpServerConfig } from "../types";
 import { EmptyState } from "../components/ui";
 
 export default function Chat() {
@@ -30,6 +30,31 @@ export default function Chat() {
   const [chatParams, setChatParams] = useState<ChatParams>({ ...DEFAULT_CHAT_PARAMS });
   const [agents, setAgents] = useState<AgentProfile[]>([]);
   const [selectedAgentId, setSelectedAgentId] = useState<string>("general");
+
+  // Persist selected agent per conversation
+  useEffect(() => {
+    if (!activeId) return;
+    try {
+      const raw = localStorage.getItem("conv_agent_map");
+      if (raw) {
+        const map = JSON.parse(raw) as Record<string, string>;
+        if (map[activeId]) {
+          setSelectedAgentId(map[activeId]);
+        }
+      }
+    } catch { /* ignore */ }
+  }, [activeId]);
+
+  const handleSelectAgent = useCallback((agentId: string) => {
+    setSelectedAgentId(agentId);
+    if (!activeId) return;
+    try {
+      const raw = localStorage.getItem("conv_agent_map");
+      const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+      map[activeId] = agentId;
+      localStorage.setItem("conv_agent_map", JSON.stringify(map));
+    } catch { /* ignore */ }
+  }, [activeId]);
   const [showAgentModal, setShowAgentModal] = useState(false);
   const [agentName, setAgentName] = useState("");
   const [agentArea, setAgentArea] = useState("");
@@ -41,7 +66,23 @@ export default function Chat() {
   const [agentPriceKarma, setAgentPriceKarma] = useState(5);
   const [agentPriceUsd, setAgentPriceUsd] = useState(4.99);
   const [agentSaving, setAgentSaving] = useState(false);
+  const [showIntegrationsModal, setShowIntegrationsModal] = useState(false);
+  const [cloudModelSpec, setCloudModelSpec] = useState("openai/gpt-4o-mini");
+  const [cloudApiKey, setCloudApiKey] = useState("");
+  const [cloudConnecting, setCloudConnecting] = useState(false);
+  const [mcpServers, setMcpServers] = useState<McpServerConfig[]>([]);
+  const [mcpName, setMcpName] = useState("");
+  const [mcpUrl, setMcpUrl] = useState("");
+  const [mcpSaving, setMcpSaving] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  const refreshMcp = useCallback(() => {
+    listMcpServers().then((s) => { if (Array.isArray(s)) setMcpServers(s); }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshMcp();
+  }, [refreshMcp]);
 
   const refreshAgents = useCallback(() => {
     listAgents()
@@ -202,19 +243,30 @@ export default function Chat() {
     };
   }, [activeId, getMessages, clear, setMessages]);
 
+  const resolveAgentForTurn = useCallback(async (): Promise<{
+    systemPrompt?: string;
+    temperature: number;
+  } | null> => {
+    if (!activeAgent) {
+      return { systemPrompt: undefined, temperature: chatParams.temperature };
+    }
+    try {
+      const auth = await authorizeAgentUse(activeAgent.id);
+      return {
+        systemPrompt: auth.system_prompt?.trim() ? auth.system_prompt : activeAgent.system_prompt,
+        temperature: auth.temperature ?? activeAgent.temperature,
+      };
+    } catch {
+      return null;
+    }
+  }, [activeAgent, chatParams.temperature]);
+
   const handleSend = useCallback(async (text?: string) => {
     const msgText = (text ?? input).trim();
     if (!msgText) return;
 
-    // Charge Karma before sending if the selected agent uses Karma pricing
-    if (activeAgent && activeAgent.pricing_mode === "karma" && (activeAgent.price_karma ?? 0) > 0) {
-      try {
-        await chargeAgentKarma(activeAgent.id);
-      } catch {
-        // Error toast already shown by invoke() (e.g. 402 Insufficient Karma)
-        return;
-      }
-    }
+    const agentTurn = await resolveAgentForTurn();
+    if (!agentTurn) return;
 
     if (!text) setInput("");
 
@@ -227,6 +279,12 @@ export default function Chat() {
       try {
         const conv = await create(title, modelName);
         convId = conv.id;
+        try {
+          const raw = localStorage.getItem("conv_agent_map");
+          const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+          map[conv.id] = selectedAgentId;
+          localStorage.setItem("conv_agent_map", JSON.stringify(map));
+        } catch { /* ignore */ }
       } catch (err) {
         console.error("Failed to create conversation:", err);
       }
@@ -239,16 +297,16 @@ export default function Chat() {
 
     // Send via isolated stream (backend persists the assistant reply directly into convId)
     const assistantReply = await send(msgText, {
-      temperature: activeAgent ? activeAgent.temperature : chatParams.temperature,
+      temperature: agentTurn.temperature,
       maxTokens: chatParams.maxTokens,
       conversationId: convId,
-      systemPrompt: activeAgent?.system_prompt,
+      systemPrompt: agentTurn.systemPrompt,
     });
 
     if (convId && assistantReply) {
       refreshConvs();
     }
-  }, [input, activeId, loaded, activeHandleId, create, addMessage, send, refreshConvs, chatParams, activeAgent]);
+  }, [input, activeId, loaded, activeHandleId, create, addMessage, send, refreshConvs, chatParams, selectedAgentId, resolveAgentForTurn]);
 
   const handleLoadModel = useCallback(async (modelId: string) => {
     const result = await load(modelId);
@@ -274,14 +332,17 @@ export default function Chat() {
   }, [rename]);
 
   const handleRegenerate = useCallback(async () => {
+    const agentTurn = await resolveAgentForTurn();
+    if (!agentTurn) return;
     const reply = await regenerate({
-      temperature: chatParams.temperature,
+      temperature: agentTurn.temperature,
       maxTokens: chatParams.maxTokens,
+      systemPrompt: agentTurn.systemPrompt,
     });
     if (activeId && reply) {
       refreshConvs();
     }
-  }, [regenerate, activeId, refreshConvs, chatParams]);
+  }, [regenerate, activeId, refreshConvs, chatParams, resolveAgentForTurn]);
 
   const handleStartEdit = useCallback((index: number) => {
     setEditingIndex(index);
@@ -290,16 +351,19 @@ export default function Chat() {
 
   const handleSubmitEdit = useCallback(async () => {
     if (editingIndex === null) return;
+    const agentTurn = await resolveAgentForTurn();
+    if (!agentTurn) return;
     const reply = await editAndResend(editingIndex, editText, {
-      temperature: chatParams.temperature,
+      temperature: agentTurn.temperature,
       maxTokens: chatParams.maxTokens,
+      systemPrompt: agentTurn.systemPrompt,
     });
     setEditingIndex(null);
     setEditText("");
     if (activeId && reply) {
       refreshConvs();
     }
-  }, [editingIndex, editText, editAndResend, activeId, refreshConvs, chatParams]);
+  }, [editingIndex, editText, editAndResend, activeId, refreshConvs, chatParams, resolveAgentForTurn]);
 
   // Derive model name for display
   const activeModel = loaded.find((m) => m.handle_id === activeHandleId);
@@ -350,23 +414,57 @@ export default function Chat() {
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {agents.length > 0 && (
-              <select
-                value={selectedAgentId}
-                onChange={(e) => setSelectedAgentId(e.target.value)}
-                title={activeAgent?.description || "Seleccionar agente especializado"}
-                className="max-w-[140px] sm:max-w-[180px] truncate rounded-[var(--radius-md)] border border-border bg-surface-raised px-2 py-1 text-xs font-medium text-text-primary outline-none focus:border-paw-500"
-              >
-                {agents.map((ag) => (
-                  <option key={ag.id} value={ag.id}>
-                    {ag.pricing_mode === "paid"
-                      ? `[PRO $${(ag.price_usd ?? 0).toFixed(0)}] `
-                      : ag.pricing_mode === "karma"
-                        ? `[${ag.price_karma ?? 0} K] `
-                        : ""}
-                    {ag.area}: {ag.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-1">
+                <select
+                  value={selectedAgentId}
+                  onChange={(e) => handleSelectAgent(e.target.value)}
+                  title={activeAgent?.description || "Seleccionar agente especializado"}
+                  className="max-w-[130px] sm:max-w-[170px] truncate rounded-[var(--radius-md)] border border-border bg-surface-raised px-2 py-1 text-xs font-medium text-text-primary outline-none focus:border-paw-500"
+                >
+                  {agents.map((ag) => (
+                    <option key={ag.id} value={ag.id}>
+                      {ag.pricing_mode === "paid"
+                        ? `[PRO $${(ag.price_usd ?? 0).toFixed(0)}] `
+                        : ag.pricing_mode === "karma"
+                          ? `[${ag.price_karma ?? 0} K] `
+                          : ""}
+                      {ag.area}: {ag.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={refreshAgents}
+                  className="interactive-hover rounded-[var(--radius-md)] p-1 text-text-muted hover:bg-surface-raised hover:text-text-primary"
+                  title="Actualizar biblioteca de agentes"
+                >
+                  <RefreshCw size={12} />
+                </button>
+                {activeAgent && !activeAgent.is_builtin && activeAgent.is_owner && (
+                  <button
+                    onClick={async () => {
+                      await deleteMyAgent(activeAgent.id);
+                      handleSelectAgent("general");
+                      refreshAgents();
+                    }}
+                    className="interactive-hover rounded-[var(--radius-md)] p-1 text-text-muted hover:bg-surface-raised hover:text-danger"
+                    title="Eliminar mi agente"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                )}
+                {activeAgent && !activeAgent.is_builtin && !activeAgent.is_owner && (
+                  <button
+                    onClick={async () => {
+                      await reportAgent(activeAgent.id);
+                      refreshAgents();
+                    }}
+                    className="interactive-hover rounded-[var(--radius-md)] p-1 text-text-muted hover:bg-surface-raised hover:text-warning"
+                    title="Reportar agente por spam o fraude"
+                  >
+                    <Flag size={12} />
+                  </button>
+                )}
+              </div>
             )}
             <button
               onClick={() => setShowAgentModal(true)}
@@ -374,6 +472,14 @@ export default function Chat() {
               title="Crear o publicar un agente especializado"
             >
               + Agente
+            </button>
+            <button
+              onClick={() => setShowIntegrationsModal(true)}
+              className="interactive-hover flex items-center gap-1 rounded-[var(--radius-md)] border border-border bg-surface-raised px-2 py-1 text-xs font-medium text-text-secondary hover:border-paw-500/40 hover:text-text-primary"
+              title="Conectar API Cloud LLM o Servidores MCP"
+            >
+              <Plug size={12} />
+              <span className="hidden sm:inline">MCP/Cloud</span>
             </button>
             <button
               onClick={() => setShowMeshModal(true)}
@@ -840,6 +946,122 @@ export default function Chat() {
                 className="rounded-[var(--radius-md)] bg-paw-500 px-4 py-1.5 text-xs font-semibold text-black hover:bg-paw-400 disabled:opacity-50"
               >
                 {agentSaving ? "Guardando…" : agentPublish ? "Guardar y Publicar" : "Guardar Local"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showIntegrationsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[var(--radius-lg)] border border-border bg-surface-raised p-4 sm:p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm sm:text-base font-semibold text-text-primary flex items-center gap-2">
+                <Plug size={16} className="text-paw-400" /> Modelos Cloud &amp; Servidores MCP
+              </h3>
+              <button
+                onClick={() => setShowIntegrationsModal(false)}
+                className="rounded px-2 py-1 text-xs text-text-muted hover:bg-surface-overlay"
+              >
+                Cerrar
+              </button>
+            </div>
+
+            <div className="space-y-2 rounded-[var(--radius-md)] border border-border bg-surface-overlay p-3">
+              <span className="block text-xs font-semibold text-text-primary">Conectar LLM en la Nube (API)</span>
+              <input
+                type="text"
+                value={cloudModelSpec}
+                onChange={(e) => setCloudModelSpec(e.target.value)}
+                placeholder="openai/gpt-4o-mini, gemini/gemini-2.5-flash, groq/llama-3.3-70b-versatile"
+                className="w-full rounded border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-text-primary"
+              />
+              <input
+                type="password"
+                value={cloudApiKey}
+                onChange={(e) => setCloudApiKey(e.target.value)}
+                placeholder="API Key (opcional si ya está guardada)"
+                className="w-full rounded border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-text-primary"
+              />
+              <button
+                disabled={cloudConnecting || !cloudModelSpec.trim()}
+                onClick={async () => {
+                  setCloudConnecting(true);
+                  try {
+                    const m = await connectCloudModel(cloudModelSpec, cloudApiKey || undefined);
+                    setActiveHandleId(m.handle_id);
+                    await refreshLoaded();
+                    setCloudApiKey("");
+                    setShowIntegrationsModal(false);
+                  } finally {
+                    setCloudConnecting(false);
+                  }
+                }}
+                className="w-full rounded bg-paw-500 px-3 py-1.5 text-xs font-semibold text-black hover:bg-paw-400 disabled:opacity-50"
+              >
+                {cloudConnecting ? "Conectando…" : "Conectar Modelo Cloud"}
+              </button>
+            </div>
+
+            <div className="space-y-2 rounded-[var(--radius-md)] border border-border bg-surface-overlay p-3">
+              <span className="block text-xs font-semibold text-text-primary">Servidores MCP (Herramientas)</span>
+              {mcpServers.map((srv) => (
+                <div key={srv.id} className="flex items-center justify-between gap-2 rounded bg-surface-raised px-2.5 py-1.5 text-xs">
+                  <span className="truncate font-medium text-text-primary">{srv.name}</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => testMcpServer(srv.id)}
+                      className="rounded border border-border px-2 py-0.5 text-[10px] text-paw-400 hover:bg-surface-overlay"
+                    >
+                      Probar
+                    </button>
+                    <button
+                      onClick={async () => {
+                        const updated = await removeMcpServer(srv.id);
+                        setMcpServers(updated);
+                      }}
+                      className="rounded border border-border px-2 py-0.5 text-[10px] text-danger hover:bg-surface-overlay"
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <input
+                type="text"
+                value={mcpName}
+                onChange={(e) => setMcpName(e.target.value)}
+                placeholder="Nombre del servidor MCP (ej. CRM / Files)"
+                className="w-full rounded border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-text-primary"
+              />
+              <input
+                type="text"
+                value={mcpUrl}
+                onChange={(e) => setMcpUrl(e.target.value)}
+                placeholder="URL HTTP JSON-RPC (ej. http://127.0.0.1:3001/mcp)"
+                className="w-full rounded border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-text-primary"
+              />
+              <button
+                disabled={mcpSaving || !mcpName.trim() || !mcpUrl.trim()}
+                onClick={async () => {
+                  setMcpSaving(true);
+                  try {
+                    const id = mcpName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+                    const updated = await saveMcpServer({
+                      id,
+                      name: mcpName.trim(),
+                      transport: { type: "http_post", url: mcpUrl.trim() },
+                      enabled: true,
+                    });
+                    setMcpServers(updated);
+                    setMcpName("");
+                    setMcpUrl("");
+                  } finally {
+                    setMcpSaving(false);
+                  }
+                }}
+                className="w-full rounded border border-paw-500/40 bg-paw-500/15 px-3 py-1.5 text-xs font-medium text-paw-400 hover:bg-paw-500/25 disabled:opacity-50"
+              >
+                {mcpSaving ? "Guardando…" : "Añadir Servidor MCP"}
               </button>
             </div>
           </div>

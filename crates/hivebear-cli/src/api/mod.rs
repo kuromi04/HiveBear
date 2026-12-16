@@ -267,6 +267,8 @@ pub async fn start_server(config: ServerConfig) {
         // OpenAI-compatible endpoints
         .route("/v1/chat/completions", post(chat_completions))
         .route("/v1/models", get(list_models))
+        // walkieTermux voice-first radio endpoint
+        .route("/v1/walkie", post(walkie_endpoint))
         // Ollama-compatible endpoints
         .merge(ollama::routes())
         // Common
@@ -995,4 +997,103 @@ fn error_response(message: &str) -> axum::response::Response {
         "error": { "message": message, "type": "server_error" }
     });
     (axum::http::StatusCode::INTERNAL_SERVER_ERROR, Json(body)).into_response()
+}
+
+#[derive(Deserialize)]
+struct WalkieRequest {
+    text: String,
+    #[serde(default = "default_walkie_agent")]
+    agent_id: String,
+    #[serde(default = "default_walkie_session")]
+    session_id: String,
+    model: Option<String>,
+}
+
+fn default_walkie_agent() -> String {
+    "voice".into()
+}
+
+fn default_walkie_session() -> String {
+    "default".into()
+}
+
+async fn walkie_endpoint(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<WalkieRequest>,
+) -> axum::response::Response {
+    use hivebear_core::walkie::{
+        sanitize_for_tts, WalkieSentenceBuffer, WalkieSession, WalkieTurn,
+    };
+
+    let config = hivebear_core::Config::load();
+    let paths = hivebear_core::config::paths::AppPaths::new();
+    let ag = match crate::resolve_and_authorize_cli_agent(&config, &req.agent_id).await {
+        Ok(a) => a,
+        Err(e) => return error_response(&e),
+    };
+
+    let mut session = WalkieSession::load(&paths.data_dir, &req.session_id, &ag.id);
+    let mut messages: Vec<hivebear_inference::ChatMessage> = Vec::new();
+    if !ag.system_prompt.trim().is_empty() {
+        messages.push(hivebear_inference::ChatMessage::System(
+            ag.system_prompt.clone(),
+        ));
+    }
+    for t in session.turns.iter().rev().take(8).rev() {
+        if t.role == "user" {
+            messages.push(hivebear_inference::ChatMessage::user_text(&t.content));
+        } else if t.role == "assistant" {
+            messages.push(hivebear_inference::ChatMessage::assistant(
+                t.content.clone(),
+            ));
+        }
+    }
+    messages.push(hivebear_inference::ChatMessage::user_text(&req.text));
+
+    let requested_model = req.model.as_deref().unwrap_or("default");
+    let (handle, resolved_model) = match state.resolve_model(requested_model).await {
+        Ok(pair) => pair,
+        Err(e) => return error_response(&e),
+    };
+
+    let gen_req = GenerateRequest {
+        messages,
+        max_tokens: 512,
+        sampling: SamplingParams {
+            temperature: ag.temperature,
+            ..Default::default()
+        },
+        model_name: Some(resolved_model.clone()),
+        ..Default::default()
+    };
+
+    match state.orchestrator.generate(&handle, &gen_req).await {
+        Ok(resp) => {
+            let reply_tts = sanitize_for_tts(&resp.text);
+            let mut buf = WalkieSentenceBuffer::default();
+            let mut sentences = buf.push(&resp.text);
+            if let Some(last) = buf.flush() {
+                sentences.push(last);
+            }
+            session.turns.push(WalkieTurn {
+                role: "user".into(),
+                content: req.text,
+            });
+            session.turns.push(WalkieTurn {
+                role: "assistant".into(),
+                content: resp.text,
+            });
+            session.save(&paths.data_dir);
+
+            Json(serde_json::json!({
+                "reply_tts": reply_tts,
+                "sentences": sentences,
+                "session_id": session.session_id,
+                "agent_id": ag.id,
+                "model": resolved_model,
+            }))
+            .into_response()
+        }
+        Err(e) => error_response(&format!("Walkie generation error: {e}")),
+    }
 }

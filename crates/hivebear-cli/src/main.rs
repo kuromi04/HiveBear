@@ -146,6 +146,48 @@ enum Commands {
         /// Bind address for API server
         #[arg(long)]
         bind: Option<String>,
+
+        /// Specialized agent ID (built-in, local, or published on HiveBear Mesh)
+        #[arg(long)]
+        agent: Option<String>,
+    },
+
+    /// List or publish specialized AI agents across local & Mesh library
+    Agents {
+        /// Output as JSON
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Walkie Mode for walkieTermux: low-latency voice-first AI over Mesh, local or Cloud
+    Walkie {
+        /// Specialized agent ID (default: voice)
+        #[arg(long, default_value = "voice")]
+        agent: String,
+
+        /// Model ID or 'auto' for Mesh peer model
+        #[arg(long, default_value = "auto")]
+        model: String,
+
+        /// Direct Mesh peer IP:PORT (e.g. 192.168.0.5:7878)
+        #[arg(long)]
+        peer: Option<String>,
+
+        /// Persistent radio channel / session ID
+        #[arg(long, default_value = "default")]
+        session: String,
+
+        /// One-shot prompt (e.g. from walkieTermux STT)
+        #[arg(long)]
+        prompt: Option<String>,
+
+        /// Emit one JSON object per sentence for streaming TTS
+        #[arg(long)]
+        json_lines: bool,
+
+        /// Optional TTS command to pipe each sentence into (e.g. termux-tts-speak)
+        #[arg(long)]
+        tts_cmd: Option<String>,
     },
 
     /// List available inference engines
@@ -558,6 +600,7 @@ async fn main() {
             no_auth,
             api_key,
             bind,
+            agent,
         } => {
             cmd_run(
                 model,
@@ -570,9 +613,20 @@ async fn main() {
                 no_auth,
                 api_key,
                 bind,
+                agent,
             )
             .await
         }
+        Commands::Agents { json } => cmd_agents(json).await,
+        Commands::Walkie {
+            agent,
+            model,
+            peer,
+            session,
+            prompt,
+            json_lines,
+            tts_cmd,
+        } => cmd_walkie(agent, model, peer, session, prompt, json_lines, tts_cmd).await,
         Commands::Engines => cmd_engines(),
         Commands::Search { query, limit, json } => {
             registry_commands::cmd_search(query, limit, json).await
@@ -1130,6 +1184,7 @@ async fn cmd_run(
     no_auth: bool,
     cli_api_key: Option<String>,
     bind: Option<String>,
+    agent: Option<String>,
 ) {
     use std::io::Write;
     use std::path::Path;
@@ -1275,12 +1330,38 @@ async fn cmd_run(
         }
     }
 
+    let resolved_agent = if let Some(ref ag_id) = agent {
+        match resolve_and_authorize_cli_agent(&config, ag_id).await {
+            Ok(ag) => {
+                println!("  {} {} ({})", "Agent:".bold(), ag.name.cyan(), ag.area);
+                Some(ag)
+            }
+            Err(err) => {
+                eprintln!("{}: {err}", "Agent Error".red().bold());
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    let effective_temp = resolved_agent
+        .as_ref()
+        .map(|a| a.temperature)
+        .unwrap_or(temperature);
+
     if let Some(prompt_text) = prompt {
         // Single prompt mode
+        let mut msgs = Vec::new();
+        if let Some(ref ag) = resolved_agent {
+            if !ag.system_prompt.trim().is_empty() {
+                msgs.push(ChatMessage::System(ag.system_prompt.clone()));
+            }
+        }
+        msgs.push(ChatMessage::user_text(&prompt_text));
         let req = GenerateRequest {
-            messages: vec![ChatMessage::user_text(&prompt_text)],
+            messages: msgs,
             sampling: SamplingParams {
-                temperature,
+                temperature: effective_temp,
                 ..Default::default()
             },
             model_name: Some(model.clone()),
@@ -1313,6 +1394,11 @@ async fn cmd_run(
         println!();
 
         let mut history: Vec<ChatMessage> = Vec::new();
+        if let Some(ref ag) = resolved_agent {
+            if !ag.system_prompt.trim().is_empty() {
+                history.push(ChatMessage::System(ag.system_prompt.clone()));
+            }
+        }
 
         loop {
             print!("{} ", ">".bold().cyan());
@@ -1333,12 +1419,21 @@ async fn cmd_run(
             }
             let expanded = expand_cli_attach(input);
 
+            if let Some(ref ag) = resolved_agent {
+                if history.len() > 1 && ag.pricing_mode != "free" && !ag.is_owner {
+                    if let Err(err) = authorize_remote_agent_turn(&config, &ag.id).await {
+                        eprintln!("{}: {err}", "Agent Error".red().bold());
+                        continue;
+                    }
+                }
+            }
+
             history.push(ChatMessage::user_text(&expanded));
 
             let req = GenerateRequest {
                 messages: history.clone(),
                 sampling: SamplingParams {
-                    temperature,
+                    temperature: effective_temp,
                     ..Default::default()
                 },
                 model_name: Some(model.clone()),
@@ -2386,10 +2481,24 @@ async fn cmd_mesh_run(
                     peer_addr
                 );
 
-                let selected_agent = agent.as_deref().and_then(hivebear_core::agents::find_agent);
+                let selected_agent = if let Some(ref ag_id) = agent {
+                    match resolve_and_authorize_cli_agent(&config, ag_id).await {
+                        Ok(ag) => Some(ag),
+                        Err(err) => {
+                            eprintln!("{}: {err}", "Agent Error".red().bold());
+                            return;
+                        }
+                    }
+                } else {
+                    None
+                };
                 if let Some(ref ag) = selected_agent {
                     println!("  {} {} ({})", "Agent:".bold(), ag.name.cyan(), ag.area);
                 }
+                let effective_temp = selected_agent
+                    .as_ref()
+                    .map(|a| a.temperature)
+                    .unwrap_or(temperature);
 
                 // Build messages JSON
                 let messages = if let Some(ref prompt_text) = prompt {
@@ -2432,6 +2541,16 @@ async fn cmd_mesh_run(
                         }
                         let expanded = expand_cli_attach(input);
 
+                        if let Some(ref ag) = selected_agent {
+                            if history.len() > 1 && ag.pricing_mode != "free" && !ag.is_owner {
+                                if let Err(err) = authorize_remote_agent_turn(&config, &ag.id).await
+                                {
+                                    eprintln!("{}: {err}", "Agent Error".red().bold());
+                                    continue;
+                                }
+                            }
+                        }
+
                         history.push(ChatMessage::user_text(&expanded));
 
                         let session_id = uuid::Uuid::new_v4();
@@ -2442,7 +2561,7 @@ async fn cmd_mesh_run(
                                 model_id: model.clone(),
                                 messages_json,
                                 max_tokens: 2048,
-                                temperature,
+                                temperature: effective_temp,
                                 top_p: 0.9,
                             };
 
@@ -2557,7 +2676,7 @@ async fn cmd_mesh_run(
                     model_id: model.clone(),
                     messages_json,
                     max_tokens: 2048,
-                    temperature,
+                    temperature: effective_temp,
                     top_p: 0.9,
                 };
 
@@ -3393,6 +3512,482 @@ fn expand_cli_attach(input: &str) -> String {
         Err(e) => {
             eprintln!("{}", format!("No se pudo leer '{path_str}': {e}").red());
             input.to_string()
+        }
+    }
+}
+
+pub(crate) fn cli_signed_headers(
+    identity: &hivebear_mesh::NodeIdentity,
+    action: &str,
+) -> reqwest::header::HeaderMap {
+    let (ts, sig) = hivebear_mesh::karma::sign_coordinator_action(identity, action);
+    let mut h = reqwest::header::HeaderMap::new();
+    if let Ok(v) = ts.to_string().parse() {
+        h.insert("x-node-timestamp", v);
+    }
+    if let Ok(v) = sig.parse() {
+        h.insert("x-node-signature", v);
+    }
+    h
+}
+
+pub(crate) async fn fetch_all_cli_agents(
+    config: &hivebear_core::Config,
+) -> Vec<hivebear_core::agents::AgentProfile> {
+    use hivebear_core::agents::{builtin_agents, AgentProfile};
+    let paths = hivebear_core::config::paths::AppPaths::new();
+    let identity_path = paths.data_dir.join("node_identity.key");
+    let identity = hivebear_mesh::NodeIdentity::load_or_generate(&identity_path)
+        .unwrap_or_else(|_| hivebear_mesh::NodeIdentity::generate());
+    let self_hex = identity.node_id.to_hex();
+
+    let mut by_id: std::collections::HashMap<String, AgentProfile> =
+        std::collections::HashMap::new();
+    let mut order: Vec<String> = Vec::new();
+
+    for ag in builtin_agents() {
+        order.push(ag.id.clone());
+        by_id.insert(ag.id.clone(), ag);
+    }
+
+    let local_path = paths.data_dir.join("custom_agents.json");
+    if let Ok(raw) = std::fs::read_to_string(&local_path) {
+        if let Ok(local_list) = serde_json::from_str::<Vec<AgentProfile>>(&raw) {
+            for mut ag in local_list {
+                if ag.author_node_id.is_none() {
+                    ag.author_node_id = Some(self_hex.clone());
+                }
+                ag.is_owner = ag.author_node_id.as_deref() == Some(self_hex.as_str());
+                if !by_id.contains_key(&ag.id) {
+                    order.push(ag.id.clone());
+                }
+                by_id.insert(ag.id.clone(), ag);
+            }
+        }
+    }
+
+    let coord_url = config.mesh.normalized_coordination_server();
+    if !coord_url.trim().is_empty() {
+        let url = format!("{}/agents", coord_url.trim_end_matches('/'));
+        if let Ok(resp) = http_client()
+            .get(&url)
+            .timeout(std::time::Duration::from_secs(4))
+            .send()
+            .await
+        {
+            if let Ok(json) = resp.json::<serde_json::Value>().await {
+                if let Some(arr) = json["agents"].as_array() {
+                    for item in arr {
+                        if let (Some(id), Some(name), Some(area)) = (
+                            item["id"].as_str(),
+                            item["name"].as_str(),
+                            item["area"].as_str(),
+                        ) {
+                            if !by_id.contains_key(id) {
+                                let author = item["author_node_id"].as_str().map(|s| s.to_string());
+                                let is_owner = author.as_deref() == Some(self_hex.as_str());
+                                let mcp_tools = item["mcp_tools"]
+                                    .as_array()
+                                    .map(|a| {
+                                        a.iter()
+                                            .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                                            .collect()
+                                    })
+                                    .unwrap_or_default();
+                                order.push(id.to_string());
+                                by_id.insert(
+                                    id.to_string(),
+                                    AgentProfile {
+                                        id: id.to_string(),
+                                        name: name.to_string(),
+                                        area: area.to_string(),
+                                        description: item["description"]
+                                            .as_str()
+                                            .unwrap_or("Agente publicado en la red")
+                                            .to_string(),
+                                        system_prompt: item["system_prompt"]
+                                            .as_str()
+                                            .unwrap_or("")
+                                            .to_string(),
+                                        temperature: item["temperature"].as_f64().unwrap_or(0.6)
+                                            as f32,
+                                        mcp_tools,
+                                        pricing_mode: item["pricing_mode"]
+                                            .as_str()
+                                            .unwrap_or("free")
+                                            .to_string(),
+                                        price_karma: item["price_karma"].as_u64().unwrap_or(0),
+                                        price_usd: item["price_usd"].as_f64().unwrap_or(0.0) as f32,
+                                        author_node_id: author,
+                                        preferred_model: item["preferred_model"]
+                                            .as_str()
+                                            .map(|s| s.to_string()),
+                                        is_owner,
+                                        is_builtin: false,
+                                    },
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    order
+        .into_iter()
+        .filter_map(|id| by_id.remove(&id))
+        .collect()
+}
+
+pub(crate) async fn authorize_remote_agent_turn(
+    config: &hivebear_core::Config,
+    agent_id: &str,
+) -> Result<(String, f32), String> {
+    let coord_url = config.mesh.normalized_coordination_server();
+    if coord_url.trim().is_empty() {
+        return Err("Coordinador no configurado para autorizar agente remoto.".into());
+    }
+    let paths = hivebear_core::config::paths::AppPaths::new();
+    let identity_path = paths.data_dir.join("node_identity.key");
+    let identity = hivebear_mesh::NodeIdentity::load_or_generate(&identity_path)
+        .unwrap_or_else(|_| hivebear_mesh::NodeIdentity::generate());
+    let url = format!("{}/agents/use", coord_url.trim_end_matches('/'));
+    let resp = http_client()
+        .post(&url)
+        .headers(cli_signed_headers(&identity, "use-agent"))
+        .json(&serde_json::json!({
+            "agent_id": agent_id,
+            "buyer_node_id": identity.node_id.to_hex(),
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("No se pudo contactar al coordinador para usar el agente: {e}"))?;
+    if !resp.status().is_success() {
+        let txt = resp.text().await.unwrap_or_default();
+        return Err(if txt.is_empty() {
+            "Acceso denegado al agente (saldo Karma insuficiente o agente PRO).".into()
+        } else {
+            txt
+        });
+    }
+    let body: serde_json::Value = resp.json().await.unwrap_or_default();
+    let prompt = body["system_prompt"].as_str().unwrap_or("").to_string();
+    let temp = body["temperature"].as_f64().unwrap_or(0.6) as f32;
+    Ok((prompt, temp))
+}
+
+pub(crate) async fn resolve_and_authorize_cli_agent(
+    config: &hivebear_core::Config,
+    agent_id: &str,
+) -> Result<hivebear_core::agents::AgentProfile, String> {
+    let needle = agent_id.trim().to_lowercase();
+    let all = fetch_all_cli_agents(config).await;
+    let mut found = all
+        .into_iter()
+        .find(|a| a.id.to_lowercase() == needle)
+        .ok_or_else(|| {
+            format!(
+                "Agente '{}' no encontrado. Ejecuta `hivebear agents` para ver los disponibles.",
+                agent_id
+            )
+        })?;
+
+    if !found.is_builtin && (!found.is_owner || found.system_prompt.trim().is_empty()) {
+        let (unlocked_prompt, unlocked_temp) =
+            authorize_remote_agent_turn(config, &found.id).await?;
+        if !unlocked_prompt.trim().is_empty() {
+            found.system_prompt = unlocked_prompt;
+            found.temperature = unlocked_temp;
+        }
+    }
+    Ok(found)
+}
+
+async fn cmd_agents(as_json: bool) {
+    let config = hivebear_core::Config::load();
+    let agents = fetch_all_cli_agents(&config).await;
+    if as_json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&agents).unwrap_or_else(|_| "[]".into())
+        );
+        return;
+    }
+
+    println!(
+        "\n{}",
+        "  HiveBear Specialized Agents Library  "
+            .bold()
+            .white()
+            .on_blue()
+    );
+    println!();
+    for ag in &agents {
+        let badge = if ag.is_builtin {
+            "[CORE]".cyan().to_string()
+        } else if ag.pricing_mode == "paid" {
+            format!("[PRO ${:.2}]", ag.price_usd).yellow().to_string()
+        } else if ag.pricing_mode == "karma" {
+            format!("[{} Karma]", ag.price_karma).magenta().to_string()
+        } else {
+            "[FREE]".green().to_string()
+        };
+        println!(
+            "  {} {} {} — {}",
+            ag.id.bold(),
+            badge,
+            format!("({})", ag.area).dimmed(),
+            ag.name
+        );
+        println!("      {}", ag.description.dimmed());
+    }
+    println!();
+    println!(
+        "{}",
+        "Tip: Use `hivebear mesh run auto --agent <id>` or `hivebear walkie --agent <id>`."
+            .dimmed()
+    );
+}
+
+async fn cmd_walkie(
+    agent_id: String,
+    model: String,
+    peer_override: Option<String>,
+    session_id: String,
+    prompt: Option<String>,
+    json_lines: bool,
+    tts_cmd: Option<String>,
+) {
+    use hivebear_core::walkie::{WalkieSentenceBuffer, WalkieSession, WalkieTurn};
+    use std::io::Write;
+    use std::sync::Arc;
+
+    let config = hivebear_core::Config::load();
+    let paths = hivebear_core::config::paths::AppPaths::new();
+
+    let ag = match resolve_and_authorize_cli_agent(&config, &agent_id).await {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("{}: {e}", "Walkie Agent Error".red().bold());
+            return;
+        }
+    };
+
+    let mut session = WalkieSession::load(&paths.data_dir, &session_id, &ag.id);
+
+    let emit_sentence = |idx: usize, sentence: &str, done: bool| {
+        if json_lines {
+            println!(
+                "{}",
+                serde_json::json!({
+                    "sentence": sentence,
+                    "index": idx,
+                    "done": done,
+                    "agent": ag.id,
+                    "session": session_id,
+                })
+            );
+        } else {
+            println!("{sentence}");
+        }
+        std::io::stdout().flush().ok();
+        if let Some(ref cmd) = tts_cmd {
+            let _ = std::process::Command::new(cmd).arg(sentence).status();
+        }
+    };
+
+    // Resolve Mesh peer if --peer is given or model == "auto"
+    let hw = hivebear_core::profile();
+    let use_mesh = peer_override.is_some() || model == "auto";
+
+    let mut run_turn = async |user_text: &str| {
+        let mut history: Vec<ChatMessage> = Vec::new();
+        if !ag.system_prompt.trim().is_empty() {
+            history.push(ChatMessage::System(ag.system_prompt.clone()));
+        }
+        for t in session.turns.iter().rev().take(8).rev() {
+            if t.role == "user" {
+                history.push(ChatMessage::user_text(&t.content));
+            } else if t.role == "assistant" {
+                history.push(ChatMessage::assistant(t.content.clone()));
+            }
+        }
+        history.push(ChatMessage::user_text(user_text));
+
+        let mut buf = WalkieSentenceBuffer::default();
+        let mut full_reply = String::new();
+        let mut sent_idx = 0usize;
+
+        if use_mesh {
+            let target_addr: Option<std::net::SocketAddr> = if let Some(ref p) = peer_override {
+                let s = if p.contains(':') {
+                    p.clone()
+                } else {
+                    format!("{p}:7878")
+                };
+                s.parse().ok()
+            } else {
+                let coord = hivebear_mesh::discovery::server::CoordinationServerClient::new(
+                    config.mesh.coordination_server.clone(),
+                );
+                coord
+                    .find_peers("", 0)
+                    .await
+                    .ok()
+                    .and_then(|list| list.into_iter().next())
+                    .map(|p| p.addr)
+            };
+
+            if let Some(addr) = target_addr {
+                let identity_path = paths.data_dir.join("node_identity.key");
+                let identity = hivebear_mesh::NodeIdentity::load_or_generate(&identity_path)
+                    .unwrap_or_else(|_| hivebear_mesh::NodeIdentity::generate());
+                let transport: Arc<dyn hivebear_mesh::transport::MeshTransport> =
+                    Arc::new(hivebear_mesh::transport::quic::QuicTransport::new(
+                        identity.node_id.clone(),
+                        hivebear_mesh::MeshSecurityMode::default(),
+                        None,
+                    ));
+                if let Ok(Ok(peer_id)) =
+                    tokio::time::timeout(std::time::Duration::from_secs(5), transport.connect(addr))
+                        .await
+                {
+                    let req_id = uuid::Uuid::new_v4();
+                    let req_msg =
+                        hivebear_mesh::transport::protocol::MeshMessage::InferenceRequest {
+                            session_id: req_id,
+                            model_id: model.clone(),
+                            messages_json: serde_json::to_string(&history).unwrap_or_default(),
+                            max_tokens: 512,
+                            temperature: ag.temperature,
+                            top_p: 0.9,
+                        };
+                    if transport.send(&peer_id, req_msg).await.is_ok() {
+                        while let Ok(Ok((_, msg))) = tokio::time::timeout(
+                            std::time::Duration::from_secs(60),
+                            transport.recv(),
+                        )
+                        .await
+                        {
+                            match msg {
+                                hivebear_mesh::transport::protocol::MeshMessage::InferenceToken {
+                                    session_id: sid,
+                                    text,
+                                    is_done,
+                                    ..
+                                } if sid == req_id => {
+                                    if is_done {
+                                        break;
+                                    }
+                                    full_reply.push_str(&text);
+                                    for s in buf.push(&text) {
+                                        emit_sentence(sent_idx, &s, false);
+                                        sent_idx += 1;
+                                    }
+                                }
+                                hivebear_mesh::transport::protocol::MeshMessage::InferenceComplete {
+                                    session_id: sid,
+                                    ..
+                                } if sid == req_id => break,
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fallback to local/cloud orchestrator if Mesh produced nothing
+        if full_reply.is_empty() && model != "auto" {
+            let orchestrator = Orchestrator::with_config(hw.clone(), &config);
+            #[cfg(feature = "cloud")]
+            let is_cloud = hivebear_inference::engine::cloud::registry::is_cloud_model(&model);
+            #[cfg(not(feature = "cloud"))]
+            let is_cloud = false;
+            let handle_res = if is_cloud {
+                #[cfg(feature = "cloud")]
+                {
+                    orchestrator.load_cloud(&model).await
+                }
+                #[cfg(not(feature = "cloud"))]
+                {
+                    Err(hivebear_inference::InferenceError::NoEngineAvailable {
+                        format: "cloud".into(),
+                    })
+                }
+            } else {
+                let resolved = registry_commands::resolve_model(&model, &hw).await;
+                orchestrator
+                    .load(std::path::Path::new(&resolved), &LoadConfig::default())
+                    .await
+            };
+            if let Ok(handle) = handle_res {
+                let req = GenerateRequest {
+                    messages: history,
+                    sampling: SamplingParams {
+                        temperature: ag.temperature,
+                        ..Default::default()
+                    },
+                    model_name: Some(model.clone()),
+                    ..Default::default()
+                };
+                if let Ok(mut stream) = orchestrator.stream(&handle, &req) {
+                    while let Some(Ok(tok)) = stream.next().await {
+                        full_reply.push_str(&tok.text);
+                        for s in buf.push(&tok.text) {
+                            emit_sentence(sent_idx, &s, false);
+                            sent_idx += 1;
+                        }
+                    }
+                }
+            }
+        }
+
+        if let Some(last) = buf.flush() {
+            emit_sentence(sent_idx, &last, true);
+        } else if json_lines {
+            emit_sentence(sent_idx, "", true);
+        }
+
+        if !full_reply.trim().is_empty() {
+            session.turns.push(WalkieTurn {
+                role: "user".into(),
+                content: user_text.to_string(),
+            });
+            session.turns.push(WalkieTurn {
+                role: "assistant".into(),
+                content: full_reply,
+            });
+            session.save(&paths.data_dir);
+        }
+    };
+
+    if let Some(ref p) = prompt {
+        run_turn(p).await;
+    } else {
+        if !json_lines {
+            println!(
+                "{} {} ({}) | session: {}",
+                "Walkie Mode:".bold().cyan(),
+                ag.name,
+                ag.id,
+                session_id
+            );
+        }
+        loop {
+            let mut line = String::new();
+            if std::io::stdin().read_line(&mut line).is_err() {
+                break;
+            }
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if trimmed == "/quit" || trimmed == "/exit" {
+                break;
+            }
+            run_turn(trimmed).await;
         }
     }
 }

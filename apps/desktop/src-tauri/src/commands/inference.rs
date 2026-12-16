@@ -180,41 +180,106 @@ pub async fn stream_chat(
             engine: info.engine,
         };
 
-        let mut request = hivebear_inference::GenerateRequest {
-            messages,
-            model_name: Some(info.model_path.clone()),
-            ..Default::default()
-        };
-        if let Some(t) = temperature {
-            request.sampling.temperature = t;
-        }
-        if let Some(m) = max_tokens {
-            request.max_tokens = m;
+        // Load enabled MCP servers and their tools (if any)
+        let mcp_servers: Vec<_> = hivebear_core::mcp::load_mcp_servers(&state.paths.data_dir)
+            .into_iter()
+            .filter(|s| s.enabled)
+            .collect();
+        let mut mcp_tools = Vec::new();
+        for srv in &mcp_servers {
+            if let Ok(tools) = hivebear_inference::mcp::list_server_tools(srv).await {
+                mcp_tools.extend(tools);
+            }
         }
 
-        let mut stream = state
-            .orchestrator
-            .stream(&handle, &request)
-            .map_err(|e| String::from(crate::error::CommandError::from(e)))?;
+        let mut working_messages = messages;
+        if !mcp_tools.is_empty() {
+            let tool_list_desc: Vec<String> = mcp_tools
+                .iter()
+                .map(|t| format!("- {}: {}", t.name, t.description))
+                .collect();
+            let mcp_instruction = format!(
+                "You have access to MCP tools:\n{}\nIf you need to call a tool, respond ONLY with JSON: {{\"tool\": \"<name>\", \"arguments\": {{...}}}}.",
+                tool_list_desc.join("\n")
+            );
+            working_messages.insert(0, ChatMessage::System(mcp_instruction));
+        }
 
         let mut full_text = String::new();
         let mut stream_error: Option<String> = None;
-        while let Some(item) = stream.next().await {
-            if cancel_flag.load(Ordering::Relaxed) {
-                break;
+
+        for _round in 0..2 {
+            full_text.clear();
+            let mut request = hivebear_inference::GenerateRequest {
+                messages: working_messages.clone(),
+                model_name: Some(info.model_path.clone()),
+                ..Default::default()
+            };
+            if let Some(t) = temperature {
+                request.sampling.temperature = t;
             }
-            match item {
-                Ok(token) => {
-                    full_text.push_str(&token.text);
-                    emit_stream_event(&window, &sid, &conversation_id, "token", &token.text);
-                }
-                Err(e) => {
-                    let message = e.to_string();
-                    emit_stream_event(&window, &sid, &conversation_id, "error", &message);
-                    stream_error = Some(message);
+            if let Some(m) = max_tokens {
+                request.max_tokens = m;
+            }
+
+            let mut stream = state
+                .orchestrator
+                .stream(&handle, &request)
+                .map_err(|e| String::from(crate::error::CommandError::from(e)))?;
+
+            while let Some(item) = stream.next().await {
+                if cancel_flag.load(Ordering::Relaxed) {
                     break;
                 }
+                match item {
+                    Ok(token) => {
+                        full_text.push_str(&token.text);
+                        emit_stream_event(&window, &sid, &conversation_id, "token", &token.text);
+                    }
+                    Err(e) => {
+                        let message = e.to_string();
+                        emit_stream_event(&window, &sid, &conversation_id, "error", &message);
+                        stream_error = Some(message);
+                        break;
+                    }
+                }
             }
+
+            if cancel_flag.load(Ordering::Relaxed) || stream_error.is_some() || mcp_tools.is_empty()
+            {
+                break;
+            }
+
+            if let Some(tc) = hivebear_inference::tool_calling::parse_tool_call(&full_text) {
+                if let Some(tool_meta) = mcp_tools.iter().find(|t| t.name == tc.tool_name) {
+                    if let Some(srv) = mcp_servers.iter().find(|s| s.id == tool_meta.server_id) {
+                        emit_stream_event(
+                            &window,
+                            &sid,
+                            &conversation_id,
+                            "status",
+                            format!("Ejecutando herramienta MCP: {}…", tc.tool_name),
+                        );
+                        let tool_out = match hivebear_inference::mcp::call_server_tool(
+                            srv,
+                            &tc.tool_name,
+                            tc.arguments.clone(),
+                        )
+                        .await
+                        {
+                            Ok(out) => out,
+                            Err(err) => format!("MCP tool error: {err}"),
+                        };
+                        working_messages.push(ChatMessage::Assistant(full_text.clone()));
+                        working_messages.push(ChatMessage::ToolResult {
+                            tool_call_id: tc.call_id,
+                            content: tool_out,
+                        });
+                        continue;
+                    }
+                }
+            }
+            break;
         }
 
         emit_stream_event(&window, &sid, &conversation_id, "done", "");

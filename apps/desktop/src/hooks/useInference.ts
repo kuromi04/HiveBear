@@ -341,7 +341,7 @@ export function useChat(handleId: number | null, conversationId: string | null =
   }, [handleId, conversationId]);
 
   const regenerate = useCallback(async (
-    opts?: { temperature?: number; maxTokens?: number },
+    opts?: { temperature?: number; maxTokens?: number; systemPrompt?: string },
   ): Promise<string | null> => {
     const s = getOrCreateSession(currentKey);
     if (s.streaming || s.messages.length < 2) return null;
@@ -357,7 +357,7 @@ export function useChat(handleId: number | null, conversationId: string | null =
   const editAndResend = useCallback(async (
     index: number,
     newText: string,
-    opts?: { temperature?: number; maxTokens?: number },
+    opts?: { temperature?: number; maxTokens?: number; systemPrompt?: string },
   ): Promise<string | null> => {
     const s = getOrCreateSession(currentKey);
     if (s.streaming) return null;

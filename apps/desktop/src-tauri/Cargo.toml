@@ -10,7 +10,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
 hivebear-core = { path = "../../../crates/hivebear-core" }
-hivebear-inference = { path = "../../../crates/hivebear-inference", default-features = false }
+hivebear-inference = { path = "../../../crates/hivebear-inference", default-features = false, features = ["cloud"] }
 hivebear-mesh = { path = "../../../crates/hivebear-mesh" }
 hivebear-persistence = { path = "../../../crates/hivebear-persistence" }
 hivebear-registry = { path = "../../../crates/hivebear-registry" }
