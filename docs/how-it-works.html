@@ -894,5 +894,56 @@
         </div>
     </footer>
 
+    <canvas id="puntosLienzo" style="position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:0.35;"></canvas>
+    <style>
+        .hb-revelar { opacity: 0; transform: translateY(18px); transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+        .hb-revelar.visible { opacity: 1; transform: translateY(0); }
+    </style>
+    <script>
+        (function () {
+            const targets = document.querySelectorAll('.card, .step-card, .arch-node, .tech-card, section h2, .hero-box');
+            targets.forEach((el, i) => {
+                el.classList.add('hb-revelar');
+                el.style.transitionDelay = ((i % 4) * 60) + 'ms';
+            });
+            const io = new IntersectionObserver((entries) => {
+                entries.forEach(e => {
+                    if (e.isIntersecting) {
+                        e.target.classList.add('visible');
+                        io.unobserve(e.target);
+                    }
+                });
+            }, { threshold: 0.08 });
+            targets.forEach(el => io.observe(el));
+
+            const c = document.getElementById('puntosLienzo');
+            if (!c) return;
+            const ctx = c.getContext('2d');
+            let w = 0, h = 0;
+            const pts = Array.from({ length: 90 }, (_, i) => ({
+                x: Math.random(), y: Math.random(),
+                vx: (Math.random() - 0.5) * 0.00025,
+                vy: (Math.random() - 0.5) * 0.00025,
+                r: i % 9 === 0 ? 2 : 1.1,
+                green: i % 11 === 0
+            }));
+            function resize() { w = c.width = window.innerWidth; h = c.height = window.innerHeight; }
+            window.addEventListener('resize', resize);
+            resize();
+            function tick() {
+                ctx.clearRect(0, 0, w, h);
+                for (const p of pts) {
+                    p.x = (p.x + p.vx + 1) % 1;
+                    p.y = (p.y + p.vy + 1) % 1;
+                    ctx.beginPath();
+                    ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+                    ctx.fillStyle = p.green ? 'rgba(37, 211, 102, 0.7)' : 'rgba(245, 245, 242, 0.45)';
+                    ctx.fill();
+                }
+                requestAnimationFrame(tick);
+            }
+            tick();
+        })();
+    </script>
 </body>
 </html>
