@@ -1228,7 +1228,7 @@ async fn list_published_agents(State(state): State<SharedState>) -> Json<serde_j
             ag
         })
         .collect();
-    agents.sort_by(|a, b| b.updated_ts.cmp(&a.updated_ts));
+    agents.sort_by_key(|a| std::cmp::Reverse(a.updated_ts));
     Json(json!({ "agents": agents }))
 }
 
