@@ -732,60 +732,148 @@
                 Así viaja tu pregunta desde tu teléfono o computadora portátil hacia la red privada de HiveBear:
             </p>
 
-            <!-- Custom Interactive Visual Infographic -->
-            <div class="visual-p2p-container">
-                <div class="visual-mesh-grid">
-                    
-                    <!-- Left Node: Mobile Client -->
-                    <div class="visual-node-card">
-                        <span class="node-icon-large">📱</span>
-                        <div class="node-title-bold">Tu Teléfono / Laptop</div>
-                        <div class="node-subtext">Cliente Ligero (Android / Web)<br><i>No sufre ni se sobrecalienta</i></div>
-                        <span class="node-status-badge">
-                            <span class="live-pulse"></span> 💬 Petición Enviada
-                        </span>
+            <!-- Unified Obsidian & Particle Flow Diagram (matching index.html) -->
+            <div class="visual-p2p-container" style="background: rgba(5,5,6,0.92); border: 1px solid rgba(255,255,255,0.10); border-radius: 20px; padding: 24px; position: relative; overflow: hidden;">
+                <canvas id="diagramaFlujoCanvas" style="width:100%; height:220px; display:block; border-radius: 14px; background: radial-gradient(70% 80% at 50% 50%, rgba(255,255,255,0.03), transparent 75%);"></canvas>
+
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 16px;">
+                    <div style="border:1px solid rgba(255,255,255,0.10); border-radius:14px; padding:14px 16px; background: rgba(12,12,14,0.9);">
+                        <div style="font-family:'Geist Mono',monospace; font-size:11px; color:#6e6e6a; letter-spacing:0.12em; text-transform:uppercase;">01 · Origen</div>
+                        <div style="font-weight:600; color:#f5f5f2; margin-top:4px;">Tu Teléfono / Laptop</div>
+                        <div style="font-size:13px; color:#a8a8a3; margin-top:4px;">Envía el prompt sin gastar RAM ni calentar la batería.</div>
                     </div>
-
-                    <!-- Center: Tunnel & Signaling -->
-                    <div class="tunnel-bridge">
-                        <div class="cloud-signaling">☁️ Coordinador (Solo une los nodos)</div>
-                        <div class="tunnel-beam"></div>
-                        <span class="tunnel-label">⚡ Túnel QUIC TLS 1.3 (100% Cifrado)</span>
+                    <div style="border:1px solid rgba(255,255,255,0.10); border-radius:14px; padding:14px 16px; background: rgba(12,12,14,0.9);">
+                        <div style="font-family:'Geist Mono',monospace; font-size:11px; color:#25d366; letter-spacing:0.12em; text-transform:uppercase;">02 · Túnel QUIC TLS 1.3</div>
+                        <div style="font-weight:600; color:#f5f5f2; margin-top:4px;">Cifrado P2P Directo</div>
+                        <div style="font-size:13px; color:#a8a8a3; margin-top:4px;">El coordinador solo empareja los nodos; tu chat viaja privado.</div>
                     </div>
-
-                    <!-- Right Node: Compute Node -->
-                    <div class="visual-node-card">
-                        <span class="node-icon-large">💻</span>
-                        <div class="node-title-bold">PC Gamer / Servidor</div>
-                        <div class="node-subtext">Nodo Potente con GPU / Mac<br><i>Procesa los tensores pesados</i></div>
-                        <span class="node-status-badge" style="background: rgba(16, 185, 129, 0.1); color: var(--emerald); border-color: rgba(16, 185, 129, 0.3);">
-                            🔥 GPU Acelerada + Karma
-                        </span>
-                    </div>
-
-                </div>
-
-                <!-- 1-2-3 Steps Infographic -->
-                <div class="noob-steps-grid">
-                    <div class="noob-step-card">
-                        <div class="step-badge">1</div>
-                        <div class="step-title">Escribes tu Pregunta</div>
-                        <div class="step-desc">Escribes tu prompt en la app de HiveBear. Tu teléfono consume casi nada de energía.</div>
-                    </div>
-
-                    <div class="noob-step-card">
-                        <div class="step-badge">2</div>
-                        <div class="step-title">Túnel Privado e Invisible</div>
-                        <div class="step-desc">Se crea un túnel blindado directo con una PC cercana de la red. Nadie fuera de ese túnel puede leer tu chat.</div>
-                    </div>
-
-                    <div class="noob-step-card">
-                        <div class="step-badge">3</div>
-                        <div class="step-title">Respuesta Instantánea</div>
-                        <div class="step-desc">La PC procesa los números en milisegundos con su GPU y te devuelve la respuesta. ¡Tú ganas la IA y la PC gana Karma!</div>
+                    <div style="border:1px solid rgba(255,255,255,0.10); border-radius:14px; padding:14px 16px; background: rgba(12,12,14,0.9);">
+                        <div style="font-family:'Geist Mono',monospace; font-size:11px; color:#6e6e6a; letter-spacing:0.12em; text-transform:uppercase;">03 · Cómputo</div>
+                        <div style="font-weight:600; color:#f5f5f2; margin-top:4px;">PC / Servidor + Karma</div>
+                        <div style="font-size:13px; color:#a8a8a3; margin-top:4px;">Procesa los tensores en GPU/CPU y devuelve tokens al instante.</div>
                     </div>
                 </div>
             </div>
+            <script>
+                (function () {
+                    const cv = document.getElementById('diagramaFlujoCanvas');
+                    if (!cv) return;
+                    const cx = cv.getContext('2d');
+                    let W = 0, H = 0;
+                    function fit() {
+                        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                        W = cv.clientWidth || 680;
+                        H = cv.clientHeight || 220;
+                        cv.width = W * dpr;
+                        cv.height = H * dpr;
+                        cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    }
+                    fit();
+                    window.addEventListener('resize', fit);
+
+                    const packets = Array.from({ length: 26 }, (_, i) => ({
+                        t: i / 26,
+                        speed: 0.0045 + (i % 4) * 0.001,
+                        rev: i % 2 === 1,
+                        jitter: ((i % 5) - 2) * 3.2
+                    }));
+
+                    function drawNode(x, y, title, sub, active) {
+                        cx.save();
+                        cx.beginPath();
+                        cx.roundRect(x - 76, y - 34, 152, 68, 14);
+                        cx.fillStyle = 'rgba(12, 12, 14, 0.95)';
+                        cx.fill();
+                        cx.lineWidth = 1;
+                        cx.strokeStyle = active ? 'rgba(37, 211, 102, 0.45)' : 'rgba(255, 255, 255, 0.16)';
+                        cx.stroke();
+
+                        cx.beginPath();
+                        cx.arc(x - 56, y - 12, 4, 0, Math.PI * 2);
+                        cx.fillStyle = active ? '#25d366' : '#f5f5f2';
+                        cx.fill();
+
+                        cx.fillStyle = '#f5f5f2';
+                        cx.font = '600 12px Geist, sans-serif';
+                        cx.textAlign = 'left';
+                        cx.fillText(title, x - 44, y - 8);
+
+                        cx.fillStyle = '#a8a8a3';
+                        cx.font = '400 11px "Geist Mono", monospace';
+                        cx.fillText(sub, x - 58, y + 14);
+                        cx.restore();
+                    }
+
+                    function frame() {
+                        cx.clearRect(0, 0, W, H);
+                        const lx = Math.max(92, W * 0.16);
+                        const rx = Math.min(W - 92, W * 0.84);
+                        const mx = W * 0.5;
+                        const cy = H * 0.56;
+                        const ty = 34;
+
+                        // Signaling dashed arc to Coordinator
+                        cx.save();
+                        cx.setLineDash([4, 5]);
+                        cx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+                        cx.beginPath();
+                        cx.moveTo(lx, cy - 34);
+                        cx.quadraticCurveTo(mx, ty - 6, rx, cy - 34);
+                        cx.stroke();
+                        cx.restore();
+
+                        // Coordinator pill
+                        cx.save();
+                        cx.beginPath();
+                        cx.roundRect(mx - 105, ty - 14, 210, 26, 999);
+                        cx.fillStyle = 'rgba(12, 12, 14, 0.96)';
+                        cx.fill();
+                        cx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+                        cx.stroke();
+                        cx.fillStyle = '#a8a8a3';
+                        cx.font = '500 10.5px "Geist Mono", monospace';
+                        cx.textAlign = 'center';
+                        cx.fillText('COORDINADOR · SOLO EMPAREJA', mx, ty + 3);
+                        cx.restore();
+
+                        // Main QUIC tunnel line
+                        const grad = cx.createLinearGradient(lx, cy, rx, cy);
+                        grad.addColorStop(0, 'rgba(245,245,242,0.18)');
+                        grad.addColorStop(0.5, 'rgba(37,211,102,0.45)');
+                        grad.addColorStop(1, 'rgba(245,245,242,0.18)');
+                        cx.strokeStyle = grad;
+                        cx.lineWidth = 2;
+                        cx.beginPath();
+                        cx.moveTo(lx + 76, cy);
+                        cx.lineTo(rx - 76, cy);
+                        cx.stroke();
+
+                        // Animated packets along tunnel
+                        for (const p of packets) {
+                            p.t = (p.t + p.speed) % 1;
+                            const frac = p.rev ? (1 - p.t) : p.t;
+                            const px = (lx + 76) + (rx - lx - 152) * frac;
+                            const py = cy + Math.sin(frac * Math.PI * 2 + p.jitter) * 4;
+                            cx.beginPath();
+                            cx.arc(px, py, p.rev ? 2.4 : 2.0, 0, Math.PI * 2);
+                            cx.fillStyle = p.rev ? '#25d366' : '#f5f5f2';
+                            cx.fill();
+                        }
+
+                        // Tunnel caption
+                        cx.fillStyle = '#25d366';
+                        cx.font = '500 10.5px "Geist Mono", monospace';
+                        cx.textAlign = 'center';
+                        cx.fillText('TÚNEL QUIC TLS 1.3 · 100% CIFRADO', mx, cy + 28);
+
+                        drawNode(lx, cy, 'Cliente Ligero', 'Android / Termux', false);
+                        drawNode(rx, cy, 'Nodo Cómputo', 'PC GPU / Karma', true);
+
+                        requestAnimationFrame(frame);
+                    }
+                    frame();
+                })();
+            </script>
 
             <ul class="feature-list">
                 <li><strong>Nodos de Cómputo (PC / Mac / Servidores):</strong> Descargan los modelos GGUF pesados y procesan capas de tensores sobre GPU o CPU acelerada con Rust.</li>
