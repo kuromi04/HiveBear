@@ -6,48 +6,49 @@
     <title>Cómo Funciona HiveBear - Arquitectura P2P de IA por @kuromi04</title>
     <meta name="description" content="Descubre cómo funciona la red P2P distribuida de HiveBear: inferencia de modelos GGUF, motor Candle en Rust, cifrado QUIC TLS 1.3 y sistema de Karma.">
     
-    <!-- Google Fonts -->
+    <!-- Google Fonts (unified with index.html) -->
+    <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
     
     <style>
         :root {
-            /* Vercel / Stripe Inspired Obsidian & Glass Palette */
-            --bg-base: #080a10;
-            --bg-surface: #0d101a;
-            --bg-surface-elevated: #131726;
-            --bg-card: rgba(15, 20, 32, 0.65);
-            --bg-card-hover: rgba(22, 29, 46, 0.85);
+            /* Unified HiveBear Obsidian & Bone Palette (matching index.html) */
+            --bg-base: #050506;
+            --bg-surface: #0c0c0e;
+            --bg-surface-elevated: #121215;
+            --bg-card: rgba(12, 12, 14, 0.85);
+            --bg-card-hover: rgba(20, 20, 24, 0.95);
             
-            --border-subtle: rgba(255, 255, 255, 0.08);
-            --border-hover: rgba(0, 245, 212, 0.35);
-            --border-glow: rgba(0, 245, 212, 0.5);
+            --border-subtle: rgba(255, 255, 255, 0.10);
+            --border-hover: rgba(255, 255, 255, 0.24);
+            --border-glow: rgba(245, 245, 242, 0.35);
             
-            --text-main: #f3f5f9;
-            --text-secondary: #94a0b8;
-            --text-muted: #64748b;
+            --text-main: #f5f5f2;
+            --text-secondary: #a8a8a3;
+            --text-muted: #6e6e6a;
             
-            --cyan: #00f5d4;
-            --cyan-glow: rgba(0, 245, 212, 0.25);
-            --cyan-dark: #00bfa5;
+            --cyan: #f5f5f2;
+            --cyan-glow: rgba(245, 245, 242, 0.14);
+            --cyan-dark: #a8a8a3;
             
-            --emerald: #10b981;
-            --emerald-glow: rgba(16, 185, 129, 0.25);
+            --emerald: #25d366;
+            --emerald-glow: rgba(37, 211, 102, 0.20);
             
-            --magenta: #f72585;
-            --magenta-glow: rgba(247, 37, 133, 0.25);
+            --magenta: #f5f5f2;
+            --magenta-glow: rgba(255, 255, 255, 0.12);
             
-            --purple: #7209b7;
-            --blue: #3b82f6;
+            --purple: #a8a8a3;
+            --blue: #f5f5f2;
             
-            --radius-sm: 8px;
-            --radius-md: 14px;
-            --radius-lg: 24px;
+            --radius-sm: 10px;
+            --radius-md: 16px;
+            --radius-lg: 22px;
             --radius-full: 9999px;
             
-            --shadow-glass: 0 10px 30px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-            --shadow-glow: 0 0 35px -5px rgba(0, 245, 212, 0.2);
+            --shadow-glass: 0 20px 60px -30px rgba(0, 0, 0, 0.95);
+            --shadow-glow: 0 0 35px -10px rgba(255, 255, 255, 0.12);
             
             --transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
         }
@@ -65,8 +66,8 @@
         body {
             background-color: var(--bg-base);
             color: var(--text-main);
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            line-height: 1.7;
+            font-family: 'Geist', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            line-height: 1.65;
             overflow-x: hidden;
             -webkit-font-smoothing: antialiased;
         }
@@ -80,13 +81,8 @@
             height: 100vh;
             pointer-events: none;
             z-index: 0;
-            background-image: 
-                radial-gradient(circle at 50% 0%, rgba(0, 245, 212, 0.08) 0%, transparent 50%),
-                radial-gradient(circle at 85% 30%, rgba(247, 37, 133, 0.05) 0%, transparent 45%),
-                radial-gradient(circle at 15% 70%, rgba(59, 130, 246, 0.06) 0%, transparent 50%),
-                linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-            background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+            opacity: 0.032;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
         }
 
         .container {
